@@ -10,6 +10,7 @@ this file disagree, fix one of them in the same change.
 | Server | `server/`, `bin/` | Node 18+ on the Mac, zero npm dependencies |
 | Control panel | `web/admin/` | desktop browser on the Mac, `http://localhost:7788` |
 | TV app | `web/tv/` | Smart TV browser, `http://<mac-ip>:8080` |
+| Front door | `web/site/` | public static page at `http://homeflix.surge.sh`; not served by the Mac |
 
 Two HTTP listeners in one Node process:
 
@@ -98,6 +99,7 @@ thumbnails and resized photos with `max-age=86400`.
 |--------|------|--------|
 | GET | `/api/ping` | `{ ok: true, name, version }` |
 | GET | `/api/library` | `{ name, version, generatedAt, videos: Item[], photos: Item[], collections: [{ name, videos, photos }], continueWatching: Item[], recent: Item[] }` |
+| GET | `/basic`, `/basic/videos?page=`, `/basic/photos?page=`, `/basic/video/<id>`, `/basic/photo/<id>` | the simple view: complete HTML pages built on the Mac, no script and no separate stylesheet, 60 items per page. Unknown page or id: `404` with the simple home page as the body |
 | GET | `/media/<id>` | the original file. `Accept-Ranges: bytes`, honours `Range` (206, 416), correct `Content-Type`, `HEAD` supported |
 | GET | `/thumb/<id>?w=480` | JPEG, longest side `w` snapped to 480 (default), 960 or 1280; use 1280 for full-screen backdrops. `v` is ignored. JPEG ~480px wide by default (videos: frame at ~10% in; photos: resized). When it cannot be made: `200` SVG placeholder, never an error |
 | GET | `/photo/<id>?w=1920` | JPEG no wider/taller than `w` (clamped 320–3840, default 1920), EXIF-rotated. Falls back to the original when `sips` is missing and the type is browser-native |
@@ -138,6 +140,8 @@ Status = {
   address: string|null,        // best LAN IPv4, e.g. "192.168.1.20"; null when no network
   url: string|null,            // "http://192.168.1.20:8080"
   altUrls: string[],           // other interfaces + "http://<LocalHostName>.local:8080"
+  site: string,                // front-door host name, "homeflix.surge.sh"
+  code: string|null,           // TV code for `address` + `port`, digits only; null when the address is not 10/8, 172.16/12 or 192.168/16
   wifiName: string|null,       // current SSID when it can be read
   qrSvg: string|null,          // inline <svg> QR code of `url`
   config: Config,
@@ -157,43 +161,76 @@ Status = {
   `--serve` also turns the TV server on immediately.
 - `Ctrl+C` or closing the Terminal window stops everything.
 
-## Design language (both UIs)
+## Front door and TV code
 
-Shared so the Mac and the TV feel like one product. Not a copy of any streaming
+Typing `http://192.168.1.20:8080` with a TV remote is the hardest step, so
+there is a second way in. `web/site/index.html` is one static file published
+at `homeflix.surge.sh` (`npx surge web/site homeflix.surge.sh`). The TV opens
+it, the person types the **TV code** from the control panel, and the page
+sends the browser to the Mac's own address. It also carries the download link
+and setup steps for people who do not have HomeFlix yet.
+
+- A browser page cannot share folders on a network, so the site never touches
+  files. It only turns a code into an address and navigates there. It refuses
+  anything that is not a 10/8, 172.16/12 or 192.168/16 address.
+- Code (digits only, shown in groups of three): first digit is the network
+  kind, the rest the Mac's number inside it, zero-padded. `192.168.a.b` is `1`
+  + 5 digits of `a*256+b`; `172.(16+n).b.c` is `2` + 7 digits; `10.a.b.c` is
+  `3` + 8 digits. A port other than 8080 appends 5 more digits. Encoder:
+  `tvCode()` in `server/netinfo.js`. Decoder: the inline script of
+  `web/site/index.html`. A unit test runs one against the other.
+- The page is a single file with inline CSS and ES5 script, plain block layout,
+  no web fonts or images. Old TVs often cannot open modern `https`, so the
+  address given to people is the plain host name; never force `https` on it.
+- It remembers the last code in `localStorage` and offers "Connect again".
+- The site is optional. The direct address keeps working with no internet.
+
+## Design language (all UIs)
+
+One look for the Mac, the TV and the front door. Not a copy of any streaming
 brand: no red-on-black, no borrowed logos or layouts.
 
-Concept: **a projector in a dark room** — warm light on deep ink.
+Concept: **a set-top box menu** — flat slate, large type, one yellow that
+means "you are here / press this". The constraint is the style: nothing here
+needs a fast graphics chip.
 
 ```
---ink-0: #0b0a0f   page background (near-black, faint violet)
---ink-1: #15131c   raised surface
---ink-2: #211e2b   card / control
---ink-3: #322e40   hairline, disabled
---text:  #f4f1ea   warm white
---muted: #a39fb0
---beam:  #ffb454   accent: focus, primary action, progress (amber projector light)
---beam-2:#ff7a59   accent gradient end, used sparingly
---ok:    #5fd39a   --warn: #ffd166   --bad: #ff6b6b
+--ink-0: #0f1c26   page background (slate blue)
+--ink-1: #182a37   raised surface
+--ink-2: #22394a   card / control
+--ink-3: #35526a   hairline, disabled
+--text:  #f5f7f8
+--muted: #9fb3c2
+--beam:  #ffd21f   focus, primary action, progress. Text on it is --ink-0
+--ok:    #5fd39a   --warn: #ff9f43   --bad: #ff6b6b
 ```
 
-- Wordmark: `HOME` in warm white + `FLIX` in `--beam`, heavy weight, wide
-  letter-spacing. Text only; shared mark in `web/shared/logo.svg`.
-- Type: system stack only (`-apple-system, "SF Pro Display", "Helvetica Neue",
-  "Segoe UI", Roboto, Arial, sans-serif`). Big confident titles, tight
-  line-height, uppercase micro-labels with letter-spacing.
-- Artwork is the hero: large thumbnails, 16:9 for video, real aspect for photos,
-  dark gradient scrims for text on images.
-- Focus (TV) is unmistakable from 3 metres: scale ~1.06 plus a 4px `--beam`
-  ring and soft amber glow. Never rely on colour alone.
-- Motion: 150–250ms, ease-out, transform/opacity only. Honour
-  `prefers-reduced-motion`.
-- Radius 10–14px on cards, 999px on pills.
+- Wordmark: a yellow square followed by `HomeFlix` in one colour, heavy
+  weight, normal letter-spacing. Shared mark in `web/shared/logo.svg`.
+- Type: system stack only. Big confident titles, tight line-height, sentence
+  case everywhere. No uppercase letter-spaced labels.
+- Flat: no glows, blurred shadows, text shadows or decorative gradients. The
+  only gradients are scrims that keep text readable over artwork.
+- Artwork is the hero: large thumbnails, 16:9 for video, real aspect for photos.
+- Focus (TV) is unmistakable from 3 metres: scale ~1.06 plus a solid yellow
+  ring or a yellow fill. Never rely on colour alone.
+- Motion: 150–250ms, ease-out, transform/opacity only. Nothing animates on its
+  own except the loading spinner. Honour `prefers-reduced-motion`.
+- Radius 4–6px. Only the on/off switch is round.
 
 `web/shared/` is served by both servers at `/shared/`.
 
 ## TV app behaviour (`web/tv/`)
 
-One page, hash-routed, ES5 only, no dependencies, under ~100KB total.
+One page, hash-routed, ES5 only, no dependencies, under ~100KB total. Its CSS
+lives inside `index.html`, so the TV makes two requests (page and script) and
+there is no stylesheet that can fail to arrive. Sizes are in `rem`, and `1rem`
+is 1/100 of the screen width (19px on a 1920 screen): body text is never under
+1.375rem.
+
+If `tv.js` has not started within 15 seconds (the browser is too old to run
+it), `index.html` sends the TV to `/basic`, the simple view. Without script at
+all, a `<noscript>` link leads to the same place.
 Also usable on a phone or tablet (people scan the QR code): layout adapts to
 narrow and portrait screens and to touch.
 
@@ -209,7 +246,7 @@ narrow and portrait screens and to touch.
   Items with `playable: "no"` show an explanation instead of a broken player;
   `"maybe"` tries and explains on error.
 - **Photo viewer**: full screen, left/right to move, Enter toggles slideshow
-  (5s, cross-fade), up/down shows/hides the info strip. Loads `/photo/<id>?w=`
+  (5s, cross-fade, no zoom), up/down shows/hides the info strip. Loads `/photo/<id>?w=`
   sized to the screen and keeps only current + neighbours in memory.
 - Keys: arrows, Enter/OK (13), Back (Backspace 8, Escape 27, 461 webOS,
   10009 Tizen), media keys Play 415, Pause 19, PlayPause 10252, Stop 413,

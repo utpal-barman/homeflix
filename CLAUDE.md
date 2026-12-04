@@ -11,7 +11,7 @@ between the server, the Mac control panel and the TV app.
 ### Commits
 - Conventional Commits 1.0: `type(scope): summary` (imperative, lowercase, no
   trailing period, ~72 chars max), then a body explaining why.
-- Scopes: `server`, `admin`, `tv`, `launcher`, `docs`, `test`, `repo`.
+- Scopes: `server`, `admin`, `tv`, `site`, `launcher`, `docs`, `test`, `repo`.
 - Never add `Co-Authored-By` or any other trailer or text naming Claude or any
   AI tool, in commits or pull requests. Commits are authored by the user only.
 - One logical change per commit. Never push unless asked.
@@ -20,11 +20,14 @@ between the server, the Mac control panel and the TV app.
 - Zero runtime npm dependencies. Node built-ins only; third-party code is
   vendored under `server/vendor/` with its license. No build step.
 - No internet at runtime: no CDNs, web fonts or remote images. Everything the
-  TV loads comes from the Mac.
+  TV loads comes from the Mac. The one optional exception is the front door
+  (`web/site/`, published at `homeflix.surge.sh`), which only forwards the TV
+  to the Mac; the direct address must keep working without it.
 - `web/tv/` must run on old Smart TV browsers: ES5 syntax only (no arrow
   functions, `let`/`const`, template strings, classes, `fetch`, Promises,
   modules, optional chaining), no CSS grid `gap` on flexbox, no `backdrop-filter`
-  reliance. `web/admin/` runs in a current desktop browser and may use modern JS.
+  reliance. `web/site/` follows the same rules and stays a single file with
+  inline CSS and script. `web/admin/` runs in a current desktop browser and may use modern JS.
 - The media server is LAN-only: requests from non-private addresses are refused.
   Anything that writes, deletes or changes settings lives on the loopback-only
   control server, never on the LAN one (playback progress is the one exception).
