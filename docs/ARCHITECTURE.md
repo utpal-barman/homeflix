@@ -182,6 +182,8 @@ and setup steps for people who do not have HomeFlix yet.
 - The page is a single file with inline CSS and ES5 script, plain block layout,
   no web fonts or images. Old TVs often cannot open modern `https`, so the
   address given to people is the plain host name; never force `https` on it.
+  Surge forces `https` on new projects; this one has that turned off
+  (`npx surge homeflix.surge.sh config --force null`), so both work.
 - It remembers the last code in `localStorage` and offers "Connect again".
 - The site is optional. The direct address keeps working with no internet.
 
