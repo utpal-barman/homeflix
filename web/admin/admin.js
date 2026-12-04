@@ -312,7 +312,7 @@ function renderStage() {
   const stage = $('connect');
   const key = JSON.stringify([
     v.view, state.pending, state.startError,
-    s && [s.url, s.altUrls, s.wifiName, s.qrSvg && s.qrSvg.length, s.port, s.config.port, s.error, s.name,
+    s && [s.url, s.code, s.site, s.altUrls, s.wifiName, s.qrSvg && s.qrSvg.length, s.port, s.config.port, s.error, s.name,
       s.clients.map((c) => [c.address, c.userAgent, Math.round((Date.now() - c.lastSeen) / 30000)])],
   ]);
   if (key === stageKey) return;
@@ -358,6 +358,18 @@ function renderStage() {
   }
   if (!live) return;
 
+  // The short code is the easy way in; the full address stays as the way that needs no internet.
+  const hasCode = !!(s.code && s.site);
+  $('code-way').hidden = !hasCode;
+  $('addr').classList.toggle('second', hasCode);
+  if (hasCode) {
+    $('site').textContent = s.site;
+    $('code').textContent = s.code.replace(/(\d{3})(?=\d)/g, '$1 ');
+  }
+  $('addr-ask').textContent = hasCode ? 'Or type this address straight into the TV’s web browser' : 'Type this address into your TV’s web browser';
+  $('step-type').textContent = hasCode
+    ? `Go to ${s.site} and type the code, then press Connect.`
+    : 'Type the address exactly as shown, dots and colon included, then press OK.';
   $('addr-host').textContent = s.url.replace(/^http:\/\//, '');
   $('addr').querySelector('.addr-scheme').hidden = !s.url.startsWith('http://');
   fitAddress();
@@ -430,7 +442,7 @@ function renderJourney() {
   $('j2-sub').textContent = done2 ? 'HomeFlix is on air.' : 'Lets your TV see them.';
   $('j3-sub').textContent = done3
     ? 'Your TV is connected.'
-    : done2 && s.url ? 'Type the address above into the TV’s web browser.' : 'Type the address into the TV’s web browser.';
+    : done2 && s.code ? `On the TV, go to ${s.site} and type the code above.` : done2 && s.url ? 'Type the address above into the TV’s web browser.' : 'Type the address into the TV’s web browser.';
 }
 
 /* ───────── library ───────── */

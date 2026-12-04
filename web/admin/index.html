@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>HomeFlix</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0a0f'/%3E%3Cpath d='M6 9l20 4v6L6 23z' fill='%23ffb454'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffd21f'/%3E%3Cpath d='M12 9v14l12-7z' fill='%230f1c26'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="admin.css">
 </head>
 <body>
@@ -13,7 +13,7 @@
 
 <header class="top" id="top">
   <div class="top-in">
-    <a class="wordmark" href="#top" aria-label="HomeFlix, back to top"><span>HOME</span><span class="flix">FLIX</span></a>
+    <a class="wordmark" href="#top" aria-label="HomeFlix, back to top"><i aria-hidden="true"></i>HomeFlix</a>
     <nav class="nav" aria-label="Sections">
       <a href="#library">Library</a>
       <a href="#folders">Folders</a>
@@ -37,7 +37,6 @@
 
   <!-- ───────── Connect your TV ───────── -->
   <section class="stage" id="connect" data-view="wait" aria-label="Connect your TV">
-    <div class="stage-beam" aria-hidden="true"></div>
 
     <div class="stage-idle" id="stage-idle">
       <h1 id="stage-title">Checking on HomeFlix</h1>
@@ -51,8 +50,11 @@
 
     <div class="stage-live" id="stage-live" hidden>
       <div class="live-main">
-        <p class="micro">Connect your TV</p>
-        <h1 class="live-ask">Type this address into your TV’s web browser</h1>
+        <div class="code-way" id="code-way" hidden>
+          <h1 class="live-ask">On your TV, open <strong id="site"></strong> and type this code</h1>
+          <p class="code" id="code" aria-label="TV code"></p>
+        </div>
+        <p class="live-ask" id="addr-ask">Type this address into your TV’s web browser</p>
         <p class="addr" id="addr" aria-label="TV address"><span class="addr-scheme">http://</span><span id="addr-host"></span></p>
         <div class="addr-row">
           <button class="btn" type="button" id="copy">Copy address</button>
@@ -63,7 +65,7 @@
         <ol class="steps">
           <li><span>Put the TV on the same Wi-Fi as this Mac<span id="wifi-step"></span>.</span></li>
           <li><span>Open the TV’s web browser. It is usually called Internet, Web Browser or just Browser.</span></li>
-          <li><span>Type the address exactly as shown, dots and colon included, then press OK.</span></li>
+          <li><span id="step-type">Type the address exactly as shown, dots and colon included, then press OK.</span></li>
         </ol>
         <details class="alt" id="alt" hidden>
           <summary>The TV can’t open it?</summary>
@@ -197,6 +199,7 @@
   <div class="pair">
     <section class="block" id="folders" aria-labelledby="fold-title">
       <h2 id="fold-title">Folders</h2>
+      <p class="private"><strong>Nothing is uploaded anywhere.</strong>You only make these folders available to screens on your home Wi-Fi. The files stay on this Mac.</p>
 
       <p class="callout warn" id="fold-error" role="status" hidden></p>
 
