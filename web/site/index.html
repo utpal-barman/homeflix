@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Watch the videos and photos on your computer on your TV. Nothing is uploaded: your files stay on your home Wi-Fi.">
+<title>HomeFlix: your own videos and photos on your TV</title>
+<!-- One file on purpose: an old TV browser has a single request to get right, and no stylesheet to lose.
+     Layout is plain blocks and floats, script is ES5. -->
+<style>
+html { font-size: 20px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #0f1c26; color: #f5f7f8; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 1rem; line-height: 1.45; }
+* { -webkit-box-sizing: border-box; box-sizing: border-box; }
+h1, h2, h3, p, ol { margin: 0; padding: 0; }
+a { color: #ffd21f; }
+.wrap { max-width: 58rem; margin: 0 auto; padding: 0 1.4rem; }
+.bar { padding: 1.3rem 0 0; font-size: 1.3rem; font-weight: bold; letter-spacing: -0.01em; }
+.bar i { display: inline-block; width: 0.75em; height: 0.75em; margin-right: 0.45em; background: #ffd21f; }
+
+.tv { padding: 2.2rem 0 2.6rem; }
+.tv h1 { font-size: 2.7rem; line-height: 1.08; letter-spacing: -0.025em; }
+.tv .say { margin-top: 0.7rem; max-width: 34rem; font-size: 1.15rem; color: #c3d1dc; }
+form { margin: 1.7rem 0 0; }
+label { display: block; margin-bottom: 0.5rem; font-size: 1.05rem; font-weight: bold; }
+#code {
+  display: block; width: 100%; max-width: 24rem; height: 4.4rem; padding: 0 1rem; margin: 0 0 0.9rem;
+  border: 0.2rem solid #56738a; border-radius: 0; background: #ffffff; color: #0f1c26;
+  font-family: inherit; font-size: 2.6rem; font-weight: bold; letter-spacing: 0.08em; -webkit-appearance: none;
+}
+#code:focus { border-color: #ffd21f; outline: 0.25rem solid #ffd21f; }
+.go, .again {
+  display: inline-block; height: 3.9rem; padding: 0 2.2rem; margin: 0 0.8rem 0.8rem 0; border: 0; border-radius: 0;
+  background: #ffd21f; color: #0f1c26; font-family: inherit; font-size: 1.4rem; line-height: 3.9rem; font-weight: bold;
+  text-decoration: none; cursor: pointer; -webkit-appearance: none; vertical-align: top;
+}
+.again { background: #22394a; color: #f5f7f8; }
+.go:focus, .again:focus { outline: 0.3rem solid #ffffff; }
+.again:focus, .again:hover { background: #ffd21f; color: #0f1c26; }
+#err { display: none; max-width: 34rem; margin: 0.4rem 0 0.9rem; padding: 0.8rem 1rem; background: #ffffff; color: #8f1d1d; font-weight: bold; }
+.old { margin-top: 0.5rem; font-size: 0.95rem; color: #9fb3c2; }
+.old a { color: #f5f7f8; }
+
+.how { padding: 2.4rem 0 2.8rem; background: #f5f7f8; color: #0f1c26; }
+.how h2 { font-size: 1.8rem; line-height: 1.15; letter-spacing: -0.02em; }
+.how .lead { margin-top: 0.5rem; max-width: 36rem; color: #3b4f5e; }
+.how ol { margin-top: 1.5rem; list-style: none; counter-reset: s; }
+.how li { position: relative; max-width: 38rem; padding: 0 0 1.5rem 3.4rem; counter-increment: s; }
+.how li:before { content: counter(s); position: absolute; left: 0; top: 0; width: 2.3rem; height: 2.3rem; background: #0f1c26; color: #ffd21f; font-size: 1.25rem; line-height: 2.3rem; font-weight: bold; text-align: center; }
+.how h3 { font-size: 1.2rem; line-height: 2.3rem; }
+.how li p { color: #3b4f5e; }
+.how a { color: #0f1c26; font-weight: bold; }
+.get { display: inline-block; margin-top: 0.7rem; padding: 0.7rem 1.3rem; background: #0f1c26; color: #ffffff !important; text-decoration: none; }
+.get:focus, .get:hover { background: #ffd21f; color: #0f1c26 !important; outline: 0; }
+.keep { margin-top: 0.6rem; padding: 1rem 1.2rem; max-width: 38rem; border-left: 0.4rem solid #ffd21f; background: #ffffff; }
+.keep strong { display: block; font-size: 1.15rem; }
+
+.foot { padding: 1.4rem 0 2rem; font-size: 0.9rem; color: #9fb3c2; }
+.foot a { color: #f5f7f8; }
+
+@media (min-width: 1100px) { html { font-size: 24px; } }
+@media (min-width: 1700px) { html { font-size: 32px; } }
+@media (max-width: 560px) {
+  html { font-size: 17px; }
+  .tv h1 { font-size: 2.1rem; }
+  #code { font-size: 2.1rem; }
+  .go, .again { display: block; width: 100%; margin-right: 0; text-align: center; }
+}
+</style>
+</head>
+<body>
+
+<div class="tv">
+  <div class="wrap">
+    <div class="bar"><i></i>HomeFlix</div>
+    <div style="height:1.6rem"></div>
+    <h1>Type the code from your computer</h1>
+    <p class="say">HomeFlix on your computer shows a short number. Type it here and this TV opens your videos and photos.</p>
+    <form id="f" action="#" method="get">
+      <label for="code">TV code</label>
+      <input id="code" name="c" type="tel" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="100 276">
+      <div id="err" role="alert"></div>
+      <input class="go" type="submit" value="Connect">
+      <a class="again" id="again" href="#" style="display:none"></a>
+    </form>
+    <p class="old">Older TV, or the page looks broken after connecting? <a id="simple" href="#">Connect with the simple view</a>.</p>
+  </div>
+</div>
+
+<div class="how">
+  <div class="wrap">
+    <h2>No code yet? Set up your computer first</h2>
+    <p class="lead">HomeFlix is a small free program for a Mac. It shows the videos and photos you choose on any TV in the house that has a web browser.</p>
+    <ol>
+      <li>
+        <h3>Get HomeFlix on your Mac</h3>
+        <p>Download it, unpack the ZIP and double-click HomeFlix. It needs the free Node.js; the program tells you how to get it if it is missing.</p>
+        <a class="get" href="https://github.com/utpal-barman/homeflix/archive/refs/heads/main.zip">Download HomeFlix for Mac</a>
+      </li>
+      <li>
+        <h3>Choose the folders to show</h3>
+        <p>Pick the folders that hold your videos and photos.</p>
+        <div class="keep"><strong>Nothing is uploaded anywhere.</strong>You only make those folders available to screens on your home Wi-Fi. The files stay on your computer.</div>
+      </li>
+      <li>
+        <h3>Turn it on and type the code on the TV</h3>
+        <p>HomeFlix shows a TV code. On the TV, open the web browser, go to <b>homeflix.surge.sh</b> and type the code. The TV and the computer must be on the same Wi-Fi.</p>
+      </li>
+    </ol>
+  </div>
+</div>
+
+<div class="foot">
+  <div class="wrap">
+    This page never sees your files. All it does is send your TV to your computer&rsquo;s address at home.
+    HomeFlix is free and open: <a href="https://github.com/utpal-barman/homeflix">read the code</a>.
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var D = document, form = D.getElementById('f'), box = D.getElementById('code'), err = D.getElementById('err'),
+    again = D.getElementById('again'), simple = D.getElementById('simple');
+
+  function ok4(a, b, c, d) { return a <= 255 && b <= 255 && c <= 255 && d <= 255; }
+  /* only addresses inside a home network are ever opened */
+  function home(a, b) { return a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31); }
+
+  /* A TV code or a typed address -> { host, port }, or null. Mirrors tvCode() in server/netinfo.js. */
+  function decode(text) {
+    var s = String(text || ''), m, d, kind, len, n, port = 8080, a, b, c, e;
+    m = /^\s*(?:https?:\/\/)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::(\d{1,5}))?\/?\s*$/.exec(s);
+    if (m) {
+      a = +m[1]; b = +m[2]; c = +m[3]; e = +m[4];
+      if (m[5]) { port = +m[5]; }
+      if (!ok4(a, b, c, e) || !home(a, b) || port < 1 || port > 65535) { return null; }
+      return { host: a + '.' + b + '.' + c + '.' + e, port: port };
+    }
+    d = s.replace(/[^0-9]/g, '');
+    kind = d.charAt(0);
+    len = kind === '1' ? 5 : kind === '2' ? 7 : kind === '3' ? 8 : 0;
+    if (!len || /[^0-9\s.\-]/.test(s)) { return null; }
+    if (d.length === 1 + len + 5) { port = +d.substr(1 + len); d = d.substr(0, 1 + len); }
+    if (d.length !== 1 + len || port < 1 || port > 65535) { return null; }
+    n = +d.substr(1);
+    if (kind === '1') { if (n > 65535) { return null; } a = 192; b = 168; c = n >> 8; e = n & 255; }
+    else if (kind === '2') { if (n > 1048575) { return null; } a = 172; b = 16 + (n >> 16); c = (n >> 8) & 255; e = n & 255; }
+    else { if (n > 16777215) { return null; } a = 10; b = n >> 16; c = (n >> 8) & 255; e = n & 255; }
+    return { host: a + '.' + b + '.' + c + '.' + e, port: port };
+  }
+  window.homeflixDecode = decode;
+
+  function remember(v) { try { window.localStorage.setItem('hf-code', v); } catch (e) {} }
+  function recall() { try { return window.localStorage.getItem('hf-code') || ''; } catch (e) { return ''; } }
+  function say(msg) { err.innerHTML = ''; err.appendChild(D.createTextNode(msg)); err.style.display = 'block'; }
+
+  function connect(text, path) {
+    var t = decode(text);
+    if (!String(text || '').replace(/\s/g, '')) { say('Type the TV code first. It is the number HomeFlix shows on your computer.'); box.focus(); return false; }
+    if (!t) { say('That code does not match a home address. Check the number in HomeFlix on your computer and type it again. Most codes have 6 digits.'); box.focus(); return false; }
+    remember(text);
+    window.location.href = 'http://' + t.host + ':' + t.port + (path || '/');
+    return false;
+  }
+
+  form.onsubmit = function () { return connect(box.value, '/'); };
+  simple.onclick = function () { return connect(box.value || recall(), '/basic'); };
+
+  (function () {
+    var last = recall(), t = decode(last), q = /[?&]c=([0-9.:]+)/.exec(window.location.search || '');
+    if (q) { box.value = q[1]; }
+    if (t) {
+      again.appendChild(D.createTextNode('Connect to ' + t.host + ' again'));
+      again.style.display = 'inline-block';
+      again.onclick = function () { return connect(last, '/'); };
+      if (!q) { box.value = last; }
+    }
+    try { box.focus(); } catch (e) {}
+  }());
+}());
+</script>
+</body>
+</html>
