@@ -110,12 +110,13 @@ async function main() {
   const line = '  ----------------------------------------------------------';
   console.log('');
   console.log(line);
-  console.log('   HOMEFLIX is running on this Mac.');
+  console.log('   HomeFlix is running on this Mac.');
   console.log(line);
   console.log('');
   console.log('   Control panel (on this Mac):  ' + controlUrl);
   if (st.running && st.url) {
     console.log('   On your TV, open:             ' + st.url);
+    if (st.code) console.log('   Or open ' + st.site + ' and type:  ' + st.code.replace(/(\d{3})(?=\d)/g, '$1 '));
   } else if (st.running) {
     console.log('   The TV server is on, but this Mac is not connected to a network.');
     console.log('   Connect to your Wi-Fi to get the address for your TV.');

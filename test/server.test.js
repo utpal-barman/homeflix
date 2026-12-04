@@ -8,7 +8,7 @@ const { startApp, request, tempDir, bytes } = require('./support/helpers');
 
 const ITEM_KEYS = ['id', 'kind', 'title', 'file', 'collection', 'ext', 'size', 'mtime', 'duration', 'width', 'height',
   'playable', 'note', 'hasSubs', 'writable', 'src', 'thumb', 'progress'].sort();
-const STATUS_KEYS = ['libraryError', 'name', 'version', 'running', 'port', 'address', 'url', 'altUrls', 'wifiName', 'qrSvg', 'config',
+const STATUS_KEYS = ['libraryError', 'name', 'version', 'running', 'port', 'address', 'url', 'altUrls', 'site', 'code', 'wifiName', 'qrSvg', 'config',
   'counts', 'tools', 'scanning', 'clients', 'error'].sort();
 
 let h, extra;
@@ -180,7 +180,7 @@ test('GET /thumb/<id> falls back to an SVG placeholder, never an error', async (
     assert.equal(r.status, 200);
     assert.equal(r.headers['content-type'], 'image/svg+xml');
     assert.match(r.text, /^<svg /);
-    assert.match(r.text, /#ffb454/);
+    assert.match(r.text, /#ffd21f/);
   }
   assert.equal((await h.control('GET', '/thumb/000000000000')).status, 404);
 });
@@ -419,8 +419,10 @@ test('GET /api/status has the contract shape', async () => {
   assert.equal(s.error, null);
   assert.equal(s.libraryError, null);
   assert.ok(Array.isArray(s.altUrls));
+  assert.equal(s.site, 'homeflix.surge.sh');
   if (s.address) {
     assert.equal(s.url, 'http://' + s.address + ':' + s.port);
+    assert.ok(s.code === null || /^\d{6,14}$/.test(s.code));
     assert.match(s.qrSvg, /^<svg /);
   } else {
     assert.equal(s.url, null);
@@ -729,4 +731,29 @@ test('files that vanish or are swapped for links are never served', async () => 
   }
   fs.unlinkSync(path.join(h.lib, 'linked.srt'));
   fs.unlinkSync(path.join(h.lib, 'inner.vtt'));
+});
+
+test('simple view: whole pages with no script, for TV browsers that cannot run the app', async () => {
+  const lib = (await h.control('GET', '/api/library')).json;
+  const home = await h.control('GET', '/basic');
+  assert.equal(home.status, 200);
+  assert.match(home.headers['content-type'], /^text\/html/);
+  assert.doesNotMatch(home.text, /<script|<link/);
+  assert.match(home.text, /href="\/basic\/video\/[0-9a-f]{12}"/);
+  assert.match(home.text, /href="\/basic\/photo\/[0-9a-f]{12}"/);
+
+  const v = lib.videos[0], p = lib.photos[0];
+  const video = await h.control('GET', '/basic/video/' + v.id);
+  assert.equal(video.status, 200);
+  assert.ok(video.text.includes('<video src="/media/' + v.id + '"'));
+  const photo = await h.control('GET', '/basic/photo/' + p.id);
+  assert.equal(photo.status, 200);
+  assert.ok(photo.text.includes('src="/photo/' + p.id + '?w=1280"'));
+  assert.equal((await h.control('GET', '/basic/videos?page=999')).status, 200);
+  assert.equal((await h.control('GET', '/basic/photos')).status, 200);
+
+  assert.equal((await h.control('GET', '/basic/video/000000000000')).status, 404);
+  assert.equal((await h.control('GET', '/basic/video/' + p.id)).status, 404);
+  assert.equal((await h.control('GET', '/basic/nothing')).status, 404);
+  assert.equal((await h.control('POST', '/basic')).status, 405);
 });

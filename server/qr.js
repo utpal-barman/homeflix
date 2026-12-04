@@ -33,7 +33,7 @@ function qrSvg(text) {
   }
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + ' ' + size + '" width="' + size * 8 + '" height="' + size * 8 +
     '" shape-rendering="crispEdges" role="img" aria-label="QR code for the HomeFlix address">' +
-    '<rect width="' + size + '" height="' + size + '" fill="#ffffff"/><path fill="#0b0a0f" d="' + d + '"/></svg>';
+    '<rect width="' + size + '" height="' + size + '" fill="#ffffff"/><path fill="#0f1c26" d="' + d + '"/></svg>';
 }
 
 module.exports = { qrMatrix, qrSvg };

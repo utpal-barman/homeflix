@@ -21,13 +21,11 @@ function placeholderSvg(rec) {
   const video = !rec || rec.kind === 'video';
   const label = rec && rec.ext ? String(rec.ext).toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
   const icon = video
-    ? '<circle cx="240" cy="122" r="34" fill="none" stroke="#ffb454" stroke-width="4"/><path d="M230 104l30 18-30 18z" fill="#ffb454"/>'
-    : '<rect x="200" y="92" width="80" height="60" rx="8" fill="none" stroke="#ffb454" stroke-width="4"/><circle cx="222" cy="112" r="6" fill="#ffb454"/><path d="M206 146l22-22 14 14 12-10 20 18z" fill="#ffb454"/>';
+    ? '<circle cx="240" cy="122" r="34" fill="none" stroke="#ffd21f" stroke-width="4"/><path d="M230 104l30 18-30 18z" fill="#ffd21f"/>'
+    : '<rect x="200" y="92" width="80" height="60" rx="8" fill="none" stroke="#ffd21f" stroke-width="4"/><circle cx="222" cy="112" r="6" fill="#ffd21f"/><path d="M206 146l22-22 14 14 12-10 20 18z" fill="#ffd21f"/>';
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" width="480" height="270">' +
-    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#211e2b"/><stop offset="1" stop-color="#15131c"/></linearGradient>' +
-    '<radialGradient id="b" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#ffb454" stop-opacity="0.18"/><stop offset="1" stop-color="#ffb454" stop-opacity="0"/></radialGradient></defs>' +
-    '<rect width="480" height="270" fill="url(#g)"/><rect width="480" height="270" fill="url(#b)"/>' + icon +
-    (label ? '<text x="240" y="196" text-anchor="middle" font-family="-apple-system, \'Helvetica Neue\', \'Segoe UI\', Roboto, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="3" fill="#a39fb0">' + label + '</text>' : '') +
+    '<rect width="480" height="270" fill="#22394a"/>' + icon +
+    (label ? '<text x="240" y="196" text-anchor="middle" font-family="\'Helvetica Neue\', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#9fb3c2">' + label + '</text>' : '') +
     '</svg>';
 }
 

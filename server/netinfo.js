@@ -73,6 +73,24 @@ function listAddresses(ifaces) {
   return out;
 }
 
+function digits(n, len) { return String(n).padStart(len, '0'); }
+
+// Short number a person types on the TV instead of the address. First digit names the kind of
+// home network, the rest is the Mac's place in it; a port other than 8080 adds five more digits.
+//   192.168.a.b -> "1" + 5 digits     172.16-31.b.c -> "2" + 7 digits     10.a.b.c -> "3" + 8 digits
+// web/site/index.html turns it back into the address. Null when the address is not on a home network.
+function tvCode(address, port) {
+  const p = parseV4(String(address || ''));
+  port = Number(port);
+  if (!p || !Number.isInteger(port) || port < 1 || port > 65535) return null;
+  let code;
+  if (p[0] === 192 && p[1] === 168) code = '1' + digits(p[2] * 256 + p[3], 5);
+  else if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) code = '2' + digits((p[1] - 16) * 65536 + p[2] * 256 + p[3], 7);
+  else if (p[0] === 10) code = '3' + digits(p[1] * 65536 + p[2] * 256 + p[3], 8);
+  else return null;
+  return port === 8080 ? code : code + digits(port, 5);
+}
+
 class NetInfo {
   constructor() {
     this.localHostName = null;
@@ -126,4 +144,4 @@ async function readWifiName() {
   return null;
 }
 
-module.exports = { isPrivateAddress, isLoopback, stripMapped, listAddresses, NetInfo };
+module.exports = { isPrivateAddress, isLoopback, stripMapped, listAddresses, tvCode, NetInfo };
