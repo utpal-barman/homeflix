@@ -162,6 +162,16 @@ TV browsers are slower and stricter than a laptop's. Good to know:
   there. You can skip it and type the address yourself.
 - No accounts, no analytics, no internet connection needed.
 
+### Sharing straight from a browser
+
+If you do not want to install anything, open `homeflix.surge.sh` on the
+computer, choose **Choose folders to share**, pick your folders and type the
+code it shows on the TV. The two browsers connect directly over your Wi-Fi and
+the files travel only between them. To find each other they pass one short
+connection note through a public relay (ntfy.sh); it holds no file and no file
+name. This way needs a TV browser from about 2018 or newer and the page must
+stay open; for older TVs use the Mac program above.
+
 ## Troubleshooting
 
 **The TV says the page can't be reached**

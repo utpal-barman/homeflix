@@ -187,6 +187,44 @@ and setup steps for people who do not have HomeFlix yet.
 - It remembers the last code in `localStorage` and offers "Connect again".
 - The site is optional. The direct address keeps working with no internet.
 
+## Sharing from a browser (no install)
+
+A second way to share, for people who do not want to install anything. It
+lives entirely in `web/site/` and does not involve the Node server.
+
+- `share.html` runs on the computer in a current browser. The person chooses
+  folders (`<input webkitdirectory>`, single files, or drag and drop). The
+  page holds the `File` objects in memory; nothing is read until a screen asks.
+- `watch.html` runs on the TV. The two browsers open a WebRTC data channel to
+  each other and everything (list, pictures, file bytes) travels over it.
+- Code: `9` + 6 random digits, kept in the computer's `localStorage`.
+  `index.html` sends a `9` code to `watch.html?r=<code>` over `https`.
+- Finding each other needs one note each way (the WebRTC offer and answer).
+  They go through a public relay, `ntfy.sh`: topic `hfx<code>h` to the
+  computer, `hfx<code>v<random>` back to the screen. No file data or names.
+  This is the only third-party service; it is a single constant (`RELAY`) in
+  both pages.
+- Home network only: no STUN or TURN servers are configured, and `safeSdp()`
+  (identical in both pages, checked by a unit test) drops every address that
+  is not 10/8, 172.16/12, 192.168/16 or an mDNS `.local` name from both the
+  outgoing and the incoming note. Someone outside who guesses a code cannot
+  form a link.
+- Wire format: the screen sends JSON text `{ id, t, ... }` with `t` one of
+  `list`, `thumb` (480px JPEG), `photo` (1920px JPEG), `read` (`f`, `s`, `e`
+  inclusive byte range, at most 4 MB) or `x` (cancel). The computer answers
+  in binary frames: 4 bytes request id, 1 byte kind (0 data, 1 end, 2 failed,
+  3 library changed), then payload.
+- Video: `sw.js` answers the `<video>` element's range requests for
+  `hf-stream/<id>?size=&type=` by asking the page for 256 KB pieces, which the
+  page reads over the data channel. Without a service worker the page fetches
+  the whole file first.
+- Video preview pictures are made when files are chosen, because browsers do
+  not decode video in a background tab.
+- Limits, stated to the user: needs a TV browser with WebRTC (roughly 2018 or
+  newer), internet for the moment of connecting, the page must stay open, and
+  only formats the TV's browser plays work (no converting). The Mac program
+  remains the way for old TVs and offline use.
+
 ## Design language (all UIs)
 
 One look for the Mac, the TV and the front door. Not a copy of any streaming

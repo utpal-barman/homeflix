@@ -26,8 +26,10 @@ between the server, the Mac control panel and the TV app.
 - `web/tv/` must run on old Smart TV browsers: ES5 syntax only (no arrow
   functions, `let`/`const`, template strings, classes, `fetch`, Promises,
   modules, optional chaining), no CSS grid `gap` on flexbox, no `backdrop-filter`
-  reliance. `web/site/` follows the same rules and stays a single file with
-  inline CSS and script. `web/admin/` runs in a current desktop browser and may use modern JS.
+  reliance. In `web/site/`, `index.html` and `watch.html` follow the same
+  syntax rules and each stay a single file with inline CSS and script
+  (`watch.html` may use Promises and WebRTC, which it cannot work without);
+  `share.html` and `sw.js` run in a current browser and may use modern JS. `web/admin/` runs in a current desktop browser and may use modern JS.
 - The media server is LAN-only: requests from non-private addresses are refused.
   Anything that writes, deletes or changes settings lives on the loopback-only
   control server, never on the LAN one (playback progress is the one exception).
