@@ -170,7 +170,13 @@ code it shows on the TV. The two browsers connect directly over your Wi-Fi and
 the files travel only between them. To find each other they pass one short
 connection note through a public relay (ntfy.sh); it holds no file and no file
 name. This way needs a TV browser from about 2018 or newer and the page must
-stay open; for older TVs use the Mac program above.
+stay open.
+
+Older TVs cannot connect this way. For them, tick **Let older TVs watch too**
+on the share page. Those screens then watch through a small relay on the
+internet (`relay/`, hosted on Render): nothing is stored there, but what plays
+does leave your home while it plays, and speed depends on your upload speed.
+If you want files to stay at home on an old TV, use the Mac program above.
 
 ## Troubleshooting
 

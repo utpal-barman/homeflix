@@ -11,7 +11,7 @@ between the server, the Mac control panel and the TV app.
 ### Commits
 - Conventional Commits 1.0: `type(scope): summary` (imperative, lowercase, no
   trailing period, ~72 chars max), then a body explaining why.
-- Scopes: `server`, `admin`, `tv`, `site`, `launcher`, `docs`, `test`, `repo`.
+- Scopes: `server`, `admin`, `tv`, `site`, `relay`, `launcher`, `docs`, `test`, `repo`.
 - Never add `Co-Authored-By` or any other trailer or text naming Claude or any
   AI tool, in commits or pull requests. Commits are authored by the user only.
 - One logical change per commit. Never push unless asked.
@@ -30,6 +30,10 @@ between the server, the Mac control panel and the TV app.
   syntax rules and each stay a single file with inline CSS and script
   (`watch.html` may use Promises and WebRTC, which it cannot work without);
   `share.html` and `sw.js` run in a current browser and may use modern JS. `web/admin/` runs in a current desktop browser and may use modern JS.
+- `relay/` is the one part that runs on the public internet (Render). It keeps
+  nothing on disk, serves a screen only from the sharing computer's own
+  internet address or after that computer allows it, and must never be needed
+  by the Mac program or by direct browser sharing.
 - The media server is LAN-only: requests from non-private addresses are refused.
   Anything that writes, deletes or changes settings lives on the loopback-only
   control server, never on the LAN one (playback progress is the one exception).
@@ -49,7 +53,7 @@ edit another's files; cross-area changes go through `docs/ARCHITECTURE.md` first
 
 | agent | owns |
 |-------|------|
-| `backend-engineer` | `server/`, `bin/`, `test/` |
+| `backend-engineer` | `server/`, `relay/`, `bin/`, `test/` |
 | `tv-ui-engineer` | `web/tv/` |
 | `admin-ui-engineer` | `web/admin/` |
 | `qa-reviewer` | reviews everything, read-only, reports findings |

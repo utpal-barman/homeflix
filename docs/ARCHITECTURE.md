@@ -225,6 +225,36 @@ lives entirely in `web/site/` and does not involve the Node server.
   only formats the TV's browser plays work (no converting). The Mac program
   remains the way for old TVs and offline use.
 
+## Relay for older TVs
+
+Old TV browsers have no WebRTC, so they cannot use the direct link above, and
+a web page cannot act as a server. `relay/server.js` (zero dependencies,
+deployed on Render from `render.yaml` as `homeflix-relay.onrender.com`) fills
+that gap when the person turns on "Let older TVs watch too" in `share.html`.
+
+- Same code as direct sharing. `watch.html` sends a browser without WebRTC to
+  `<relay>/tv/<code>`.
+- The TV gets plain pages with no script, rendered by `server/basic.js` (the
+  same simple view the Mac serves, under a different base path).
+- Computer side: `GET /host/<code>/events?key=<32 hex>` is a server-sent event
+  stream of questions `{ id, t, f, s, e }` (same `t` values as the data
+  channel). Each answer is `POST /host/<code>/reply/<id>?key=`. Also `allow`,
+  `changed`, `close`. The first key to open a code owns it; another key gets
+  409 and `share.html` picks a new code.
+- Video: the relay answers the TV's range request and pulls the file from the
+  computer 1 MB at a time, waiting for the TV to drain before asking for more.
+- Access: a screen is served only if it reaches the relay from the same public
+  address as the computer (same IPv4, or same IPv6 /64). Any other screen gets
+  a waiting page and the computer shows Allow / Do not allow. A guessed code
+  alone is not enough.
+- Nothing is written to disk and nothing is cached except the list (20 s) in
+  memory. A room ends 45 s after the computer disconnects.
+- This mode breaks "files never leave the home": bytes pass through the relay
+  while playing. The switch says so in plain words, it is off by default, and
+  direct sharing and the Mac program never use the relay.
+- `TRUST_PROXY=1` makes the relay read the visitor address from
+  `X-Forwarded-For`; set it only behind a hosting proxy.
+
 ## Design language (all UIs)
 
 One look for the Mac, the TV and the front door. Not a copy of any streaming
