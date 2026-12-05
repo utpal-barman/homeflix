@@ -859,8 +859,7 @@
       if (!ok) { txt($('vmsg'), 'This photo could not be loaded. It may have been moved or deleted on your Mac.'); }
       b.className = 'vl'; b.style.backgroundImage = ok ? 'url("' + im.src + '")' : 'none';
       b.offsetWidth;
-      /* a slow drift during the slideshow, alternating direction; skipped when motion is reduced */
-      b.className = 'vl on' + (V.play && !S.reduce ? (V.n++ % 2 ? ' kb kb2' : ' kb') : '');
+      b.className = 'vl on';
       rmC(a, 'on'); V.top = V.top ? 0 : 1;
       setTimeout(function () { if (!hasC(a, 'on')) { a.style.backgroundImage = 'none'; a.className = 'vl'; } }, 700);
       /* keep only the neighbours warm */
@@ -880,7 +879,6 @@
     vHint();
     if (V.play && !V.load) {
       $('vbar').offsetWidth; addC($('vbar'), 'run'); vNext();
-      if (!S.reduce) { addC($(V.top ? 'vb' : 'va'), 'kb'); }
     }
     vUi();
   }
@@ -952,7 +950,7 @@
   /* narrow or portrait screens get the stacked layout; everything else is laid out like a TV */
   function measure() {
     var w = W.innerWidth || HTML.clientWidth, hgt = W.innerHeight || HTML.clientHeight, px = w * (W.devicePixelRatio || 1);
-    var compact = w < 700 || (w < 1000 && hgt > w), rem = compact ? Math.max(8, Math.min(14, w / 39)) : Math.max(8, w / 120);
+    var compact = w < 700 || (w < 1000 && hgt > w), rem = compact ? Math.max(8, Math.min(14, w / 39)) : Math.max(8, w / 100);
     var changed = compact !== S.compact || Math.abs(rem - S.rem) > 0.01;
     S.compact = compact; S.rem = rem;
     setC(HTML, 'compact', compact);
@@ -1017,6 +1015,8 @@
     W.addEventListener('pagehide', function () { if (P.on) { save(); } }, false);
     D.addEventListener('visibilitychange', function () { if (D.hidden && P.on) { save(); } else if (!D.hidden && !S.ov) { load(); } }, false);
     load();
+    /* tells the watchdog in index.html that this browser can run the app */
+    W.hfOk = 1; clearTimeout(W.hfBoot);
   }
   init();
 }());

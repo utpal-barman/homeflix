@@ -16,14 +16,17 @@ const { Library } = require('./library');
 const { Media, placeholderSvg, thumbSize, photoWidth } = require('./media');
 const { Jobs } = require('./jobs');
 const { ProgressStore } = require('./progress');
-const { NetInfo, isPrivateAddress, isLoopback, stripMapped, listAddresses } = require('./netinfo');
+const { NetInfo, isPrivateAddress, isLoopback, stripMapped, listAddresses, tvCode } = require('./netinfo');
 const { srtToVtt } = require('./subs');
 const { qrSvg } = require('./qr');
+const basic = require('./basic');
 const { STATIC_MIME, extOf, kindOf, mimeOf } = require('./formats');
 const util = require('./util');
 const { sendJson, sendError, sendEmpty, sendFile, readJsonBody, HttpError, run, isInside, sanitiseName } = util;
 
 const VERSION = require('../package.json').version;
+// Where the public front door lives: a TV opens it and types the code instead of the full address.
+const SITE = 'homeflix.surge.sh';
 const DEFAULT_CONTROL_PORT = 7788;
 const PORT_TRIES = 20;
 const CLIENT_TTL_MS = 2 * 60 * 1000;
@@ -32,9 +35,9 @@ const LOCAL_HOSTS = { 'localhost': 1, '127.0.0.1': 1, '[::1]': 1 };
 
 function missingPage(what) {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HomeFlix</title>' +
-    '<style>html,body{height:100%;margin:0}body{background:#0b0a0f;color:#f4f1ea;font-family:-apple-system,"SF Pro Display","Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;display:table;width:100%}' +
-    'div{display:table-cell;vertical-align:middle;text-align:center;padding:24px}h1{font-size:28px;font-weight:800;letter-spacing:6px;margin:0 0 20px}h1 span{color:#ffb454}p{color:#a39fb0;font-size:18px;line-height:1.5;margin:8px 0}</style></head>' +
-    '<body><div><h1>HOME<span>FLIX</span></h1><p>HomeFlix is running, but its ' + what + ' files are missing.</p>' +
+    '<style>html,body{height:100%;margin:0}body{background:#0f1c26;color:#f5f7f8;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;display:table;width:100%}' +
+    'div{display:table-cell;vertical-align:middle;text-align:center;padding:24px}h1{font-size:28px;font-weight:800;margin:0 0 20px}p{color:#9fb3c2;font-size:18px;line-height:1.5;margin:8px 0}</style></head>' +
+    '<body><div><h1>HomeFlix</h1><p>HomeFlix is running, but its ' + what + ' files are missing.</p>' +
     '<p>Download HomeFlix again and replace the whole folder, then open it once more.</p></div></body></html>';
 }
 
@@ -189,6 +192,7 @@ function createApp(opts) {
       name: cfg.name, version: VERSION,
       running: !!tv, port: port,
       address: address, url: url, altUrls: altUrls,
+      site: SITE, code: address ? tvCode(address, port) : null,
       wifiName: net.wifiName,
       qrSvg: url ? qrCache.svg : null,
       config: config.public(),
@@ -334,6 +338,16 @@ function createApp(opts) {
       }
       progress.set(rec.id, position, duration > 0 ? duration : (rec.duration || 0));
       return sendEmpty(res, 204), true;
+    }
+
+    if (seg[0] === 'basic') {
+      // Simple view for old TV browsers: whole pages made here, nothing for the TV to run.
+      if (!isRead(req)) return wrongMethod(req, res, 'GET, HEAD'), true;
+      if (firstScan) await firstScan;
+      const html = basic.render(library.snapshot(config.get().name, VERSION, progress), seg.slice(1), u.query);
+      const buf = Buffer.from(html || basic.render(library.snapshot(config.get().name, VERSION, progress), [], u.query));
+      res.writeHead(html ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': buf.length, 'Cache-Control': 'no-cache' });
+      return res.end(req.method === 'HEAD' ? undefined : buf), true;
     }
 
     if (seg[0] === 'media' || seg[0] === 'thumb' || seg[0] === 'photo' || seg[0] === 'subs') {

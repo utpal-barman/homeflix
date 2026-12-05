@@ -1,0 +1,13 @@
+# The relay that lets older TVs watch what a browser is sharing (see relay/server.js).
+# Free plan: it sleeps when nobody is sharing and takes up to a minute to wake.
+services:
+  - type: web
+    name: homeflix-relay
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node relay/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: TRUST_PROXY
+        value: "1"

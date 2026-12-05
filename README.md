@@ -51,8 +51,10 @@ There is nothing else to install: HomeFlix has no dependencies, so there is no
    control panel, or point HomeFlix at a folder you already have (Folders →
    Add folder…).
 3. **Turn on and watch.** Turn HomeFlix **ON** with the big button. On your TV, open the
-   web browser and type the address shown on the card, for example
-   `http://192.168.1.20:8080`. On a phone or tablet, scan the QR code instead.
+   web browser, go to `homeflix.surge.sh` and type the **TV code** shown on the
+   card (six digits on most home networks). Or type the full address shown
+   under it, for example `http://192.168.1.20:8080`; that way needs no
+   internet. On a phone or tablet, scan the QR code instead.
 
 If macOS asks "Do you want the application 'node' to accept incoming network
 connections?", choose **Allow**. Without it the TV cannot reach the Mac.
@@ -76,6 +78,16 @@ Prefer the command line? `npm start` does the same as the launcher.
 
 Videos remember where you stopped and appear under **Continue Watching**.
 Tip: bookmark the address in the TV browser so you only type it once.
+
+### Older TVs
+
+The TV app is built for slow, old TV browsers: large text, flat colours, and
+its styling travels inside the page so nothing is left to load separately. If
+a TV still cannot run it, HomeFlix switches that TV to the **simple view** by
+itself after a few seconds: plain pages with big links and the TV's own video
+controls. You can also go there directly by adding `/basic` to the address
+(`http://192.168.1.20:8080/basic`) or by choosing "Connect with the simple
+view" on `homeflix.surge.sh`.
 
 ## Server controls
 
@@ -143,7 +155,28 @@ TV browsers are slower and stricter than a laptop's. Good to know:
   server is ON. Turn it OFF when you are done, and avoid public Wi-Fi.
 - The TV app can only read (it saves nothing but where you stopped watching). Uploading, deleting and settings are possible
   only from the Mac itself.
+- Nothing is uploaded anywhere. Choosing a folder only makes it available to
+  screens on your home Wi-Fi.
+- `homeflix.surge.sh` never sees your files or your library. It turns the TV
+  code into your Mac's home address inside the TV's browser and sends the TV
+  there. You can skip it and type the address yourself.
 - No accounts, no analytics, no internet connection needed.
+
+### Sharing straight from a browser
+
+If you do not want to install anything, open `homeflix.surge.sh` on the
+computer, choose **Choose folders to share**, pick your folders and type the
+code it shows on the TV. The two browsers connect directly over your Wi-Fi and
+the files travel only between them. To find each other they pass one short
+connection note through a public relay (ntfy.sh); it holds no file and no file
+name. This way needs a TV browser from about 2018 or newer and the page must
+stay open.
+
+Older TVs cannot connect this way. For them, tick **Let older TVs watch too**
+on the share page. Those screens then watch through a small relay on the
+internet (`relay/`, hosted on Render): nothing is stored there, but what plays
+does leave your home while it plays, and speed depends on your upload speed.
+If you want files to stay at home on an old TV, use the Mac program above.
 
 ## Troubleshooting
 
@@ -172,6 +205,7 @@ bin/homeflix.js     entry point (--no-open, --serve, --control-port <n>)
 server/             Node server, built-ins only, no npm dependencies
 web/admin/          Mac control panel
 web/tv/             TV app (ES5, no dependencies)
+web/site/           the public front door (one static file, deployed to surge)
 web/shared/         assets used by both
 test/               node:test suite — run with `npm test`
 docs/ARCHITECTURE.md   API contract and design language

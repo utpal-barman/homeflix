@@ -3,14 +3,335 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0b0a0f">
+<meta name="theme-color" content="#0f1c26">
 <title>HomeFlix</title>
-<link rel="stylesheet" href="tv.css">
+<style>
+/* HomeFlix TV. Kept inside index.html so an old TV has no stylesheet to fetch or lose.
+   1rem = 1/100 of the viewport width on TV-shaped screens (19.2px at 1920, 12.8px at 1280)
+   and about 10px on narrow portrait screens (html.compact). tv.js sets it.
+   html.keys = remote / keyboard / pointer, html.touch = finger. Focus styling exists only under .keys.
+   No flexbox or grid: inline-block and absolute positioning only, for old TV WebKit.
+   Flat on purpose: no glows, blurred shadows or decorative gradients, which old TV chips paint slowly. */
+html { height: 100%; font-size: 16px; font-size: 1vw; -webkit-text-size-adjust: 100%; }
+body {
+  height: 100%; margin: 0; overflow: hidden; background: #0f1c26; color: #f5f7f8;
+  font-family: -apple-system, "SF Pro Display", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 1.5rem; line-height: 1.3; -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: default;
+}
+* { -webkit-box-sizing: border-box; box-sizing: border-box; }
+h1, h2, p { margin: 0; font-weight: 400; }
+svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.mic { font-size: 1.5rem; font-weight: 700; color: #9fb3c2; }
+
+/* ---------- page, nav ---------- */
+#page { position: relative; height: 100%; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+#page.off { visibility: hidden; }
+#page::-webkit-scrollbar, .track::-webkit-scrollbar { width: 0; height: 0; display: none; }
+#view { padding-bottom: 3.5rem; }
+#nav {
+  position: absolute; left: 0; top: 0; width: 100%; z-index: 8; height: 6rem; padding: 2.5rem 6rem 0; line-height: 3.25rem; white-space: nowrap;
+  -webkit-transition: opacity .2s ease-out; transition: opacity .2s ease-out;
+}
+.wm { position: absolute; left: 6rem; top: 2.5rem; font-size: 1.875rem; font-weight: 800; letter-spacing: -0.01em; }
+.wm i { display: inline-block; width: 0.75em; height: 0.75em; margin-right: 0.45em; background: #ffd21f; }
+#tabs { display: inline-block; vertical-align: top; margin-left: 15rem; }
+.tab {
+  position: relative; display: inline-block; height: 3.25rem; padding: 0 1.5rem; margin-right: 0.4rem; border-radius: 0.3rem;
+  font-size: 1.5rem; font-weight: 600; color: #c3d1dc;
+  /* only the scale animates: colours switch at once, so focus is legible even if a slow TV stalls mid-transition */
+  -webkit-transition: -webkit-transform .18s ease-out; transition: transform .18s ease-out;
+}
+.tab.act { color: #fff; }
+.tab.act:after { content: ""; position: absolute; left: 1.5rem; right: 1.5rem; bottom: 0.15rem; height: 0.22rem; border-radius: 0.25rem; background: #ffd21f; }
+.keys .tab.focus { background: #ffd21f; color: #0f1c26; -webkit-transform: scale(1.06); transform: scale(1.06); }
+.keys .tab.focus:after { background: #0f1c26; }
+#nr { position: absolute; right: 6rem; top: 2.5rem; font-size: 1.375rem; font-weight: 500; color: #c3d1dc; }
+#lname { display: inline-block; vertical-align: top; max-width: 26rem; margin-right: 1.75rem; overflow: hidden; text-overflow: ellipsis; color: #9fb3c2; }
+/* the chrome recedes while browsing content and returns on the way back up */
+.keys .deep #nav { opacity: 0; }
+body.bare #tabs { display: none; }
+
+/* ---------- home: billboard ---------- */
+.home { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
+.bb { position: absolute; left: 0; top: 0; width: 100%; height: 35rem; }
+.bart { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; background: #182a37; }
+.bl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: no-repeat center 30%; background-size: cover; opacity: 0; -webkit-transition: opacity .25s ease-out; transition: opacity .25s ease-out; }
+.bl.on { opacity: 1; }
+/* scrims only where text sits: left third, bottom edge, a thin band behind the nav */
+.bsh {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 3; background: rgba(15, 28, 38, .25);
+  background: linear-gradient(90deg, rgba(15, 28, 38, .9) 0%, rgba(15, 28, 38, .62) 26%, rgba(15, 28, 38, 0) 58%),
+    linear-gradient(0deg, #0f1c26 0%, rgba(15, 28, 38, .7) 14%, rgba(15, 28, 38, 0) 40%),
+    linear-gradient(180deg, rgba(15, 28, 38, .7) 0%, rgba(15, 28, 38, 0) 20%);
+}
+.btx { position: absolute; z-index: 4; left: 6rem; bottom: 4.75rem; width: 56rem; }
+.btx.in { -webkit-animation: rise .22s ease-out; animation: rise .22s ease-out; }
+@-webkit-keyframes rise { from { opacity: 0; -webkit-transform: translateY(0.6rem); } to { opacity: 1; -webkit-transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(0.6rem); } to { opacity: 1; transform: none; } }
+.btx h1 { max-height: 9.45rem; overflow: hidden; font-size: 4.5rem; line-height: 1.05; font-weight: 800; letter-spacing: -0.025em; word-wrap: break-word; }
+.btx h1.long { font-size: 3.25rem; max-height: 6.9rem; }
+.bmeta { margin-top: 1rem; font-size: 1.5rem; font-weight: 500; color: #dbe5ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bmeta span { margin-right: 1.5rem; }
+.bmeta .q { padding: 0 0.5rem; border: 0.125rem solid #c3d1dc; border-radius: 0.35rem; font-size: 1.375rem; font-weight: 700; }
+.bmeta .w { color: #ff9f43; font-weight: 700; }
+.bprog { margin-top: 1.1rem; font-size: 1.375rem; font-weight: 600; white-space: nowrap; }
+.hbar { display: inline-block; vertical-align: middle; width: 20rem; height: 0.4rem; margin-right: 1.25rem; border-radius: 0.4rem; background: rgba(245, 247, 248, .28); overflow: hidden; }
+.hbar i, .bar i { display: block; height: 100%; background: #ffd21f; }
+.bact { margin-top: 1.75rem; white-space: nowrap; }
+
+.btn {
+  display: inline-block; vertical-align: top; height: 4rem; padding: 0 2.1rem; margin-right: 1.1rem; border-radius: 0.3rem;
+  background: #22394a; color: #f5f7f8; font-size: 1.5rem; line-height: 4rem; font-weight: 700; white-space: nowrap;
+  -webkit-transition: -webkit-transform .18s ease-out; transition: transform .18s ease-out;
+}
+.btn.pri { background: #f5f7f8; color: #0f1c26; }
+.btn svg { display: inline-block; vertical-align: middle; width: 1.75rem; height: 1.75rem; margin: -0.25rem 0.6rem 0 -0.4rem; }
+.keys .btn.focus { background: #ffd21f; color: #0f1c26; -webkit-transform: scale(1.06); transform: scale(1.06); box-shadow: 0 0 0 0.25rem #f5f7f8; }
+.touch .btn:active, .touch .tab:active { opacity: .7; }
+
+/* ---------- home: rows slide under a fixed focus slot ---------- */
+.rwin { position: absolute; left: 0; right: 0; top: 31.75rem; bottom: 0; overflow: hidden; z-index: 5; }
+.rows { position: relative; padding-top: 1.5rem; -webkit-transition: -webkit-transform .22s ease-out; transition: transform .22s ease-out; }
+.row { height: 21.5rem; }
+.rt { padding: 0 6rem; font-size: 1.625rem; line-height: 2rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt small { margin-left: 1rem; font-size: 1.375rem; font-weight: 500; color: #9fb3c2; }
+.track { padding-top: 1.25rem; }
+.strip { position: relative; padding-left: 6rem; white-space: nowrap; -webkit-transition: -webkit-transform .22s ease-out; transition: transform .22s ease-out; }
+.strip .end { display: inline-block; width: 4.75rem; height: 1px; }
+
+.card { display: inline-block; vertical-align: top; width: 22rem; margin-right: 1.25rem; white-space: normal; -webkit-transition: opacity .2s ease-out; transition: opacity .2s ease-out; }
+.art, .tile {
+  position: relative; overflow: hidden; border-radius: 0.3rem; background: #182a37;
+  -webkit-transition: -webkit-transform .18s ease-out, opacity .2s ease-out; transition: transform .18s ease-out, opacity .2s ease-out;
+}
+.art { height: 12.375rem; }
+.art:before { content: ""; position: absolute; left: 50%; top: 50%; margin: -1.1rem 0 0 -0.7rem; border: 1.1rem solid transparent; border-left: 1.8rem solid #35526a; border-right: 0; }
+.tile { display: inline-block; vertical-align: top; margin-right: 1.25rem; }
+.im { position: absolute; left: 0; top: 50%; width: 100%; height: auto; opacity: 0; -webkit-transform: translateY(-50%); transform: translateY(-50%); -webkit-transition: opacity .25s ease-out; transition: opacity .25s ease-out; }
+@supports (object-fit: cover) { .im { top: 0; height: 100%; object-fit: cover; -webkit-transform: none; transform: none; } }
+.im.on { opacity: 1; }
+.dur, .tag { position: absolute; right: 0.6rem; bottom: 0.6rem; padding: 0 0.55rem; border-radius: 0.4rem; background: rgba(15, 28, 38, .8); font-size: 1.375rem; line-height: 1.9rem; font-weight: 600; }
+.tag { left: 0.6rem; right: auto; color: #ff9f43; }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; height: 0.4rem; background: rgba(15, 28, 38, .7); }
+.bar + .dur, .bar + .tag { bottom: 0.95rem; }
+.ttl { margin-top: 0.9rem; font-size: 1.375rem; font-weight: 600; color: #c3d1dc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { font-size: 1.375rem; color: #9fb3c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; -webkit-transition: opacity .18s ease-out; transition: opacity .18s ease-out; }
+.more .art { background: #182a37; box-shadow: inset 0 0 0 0.125rem #35526a; text-align: center; font-weight: 700; line-height: 12.375rem; color: #9fb3c2; }
+.more .art:before { display: none; }
+/* the card that just left the focus slot fades out instead of peeking from the left margin */
+.keys .strip .gone { opacity: 0; }
+.keys .card.focus .art, .keys .tile.focus {
+  z-index: 2; -webkit-transform: scale(1.08); transform: scale(1.08);
+  box-shadow: 0 0 0 0.35rem #ffd21f;
+}
+.keys .card.focus .ttl { color: #fff; }
+.keys .card.focus .sub, .touch .sub { opacity: 1; }
+.keys .card.focus.more .art { color: #ffd21f; }
+
+/* ---------- Videos and Photos tabs ---------- */
+.gt { padding: 8.5rem 6rem 0.75rem; font-size: 3.5rem; font-weight: 800; letter-spacing: -0.02em; }
+.gt small { margin-left: 1.5rem; font-size: 1.5rem; font-weight: 500; letter-spacing: 0; color: #9fb3c2; }
+.gh { margin-top: 1.75rem; }
+.grid { padding: 1.25rem 4.5rem 0.5rem 6rem; }
+.grid .card { margin: 0 1.5rem 1.5rem 0; }
+.grid .card .sub { opacity: 1; }
+.grid .tile { margin: 0 0.75rem 0.75rem 0; }
+.pg { padding-right: 5.25rem; }
+.mini { padding: 11rem 6rem 4rem; }
+.mini h2 { font-size: 2.25rem; font-weight: 700; margin-bottom: 0.75rem; }
+.mini p { color: #9fb3c2; font-size: 1.5rem; }
+
+/* ---------- loading skeleton ---------- */
+.sk i { display: block; border-radius: 0.3rem; background: #182a37; }
+.sk-bb { position: relative; height: 32rem; background: #132330; }
+.sk-bb i { position: absolute; left: 6rem; }
+.sk-bb .s1 { bottom: 11rem; width: 40rem; height: 5rem; }
+.sk-bb .s2 { bottom: 8rem; width: 24rem; height: 1.6rem; }
+.sk-bb .s3 { bottom: 3.5rem; width: 12rem; height: 4rem; border-radius: 0.3rem; }
+.sk-row { padding: 2.75rem 0 0 6rem; white-space: nowrap; overflow: hidden; }
+.sk-row i { display: inline-block; width: 22rem; height: 12.375rem; margin-right: 1.25rem; }
+
+/* ---------- empty / offline states ---------- */
+.state { position: relative; padding: 9.5rem 6rem 0; }
+.state .pic { position: absolute; right: 6rem; top: 10rem; width: 32rem; height: 18rem; color: #35526a; }
+.state .pic .lit { color: #ffd21f; }
+.state .tx { width: 50rem; max-width: 100%; }
+.state h1 { margin: 0.5rem 0 1.25rem; font-size: 4rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }
+.state p { margin-bottom: 1.25rem; font-size: 1.75rem; line-height: 1.45; color: #c3d1dc; }
+.state .dim { font-size: 1.5rem; color: #9fb3c2; }
+.state .bact { margin-top: 2.5rem; }
+
+/* ---------- layers ---------- */
+.layer { display: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; background: #000; z-index: 10; }
+.layer.on { display: block; }
+.spin { display: none; position: absolute; left: 50%; top: 50%; width: 5rem; height: 5rem; margin: -2.5rem 0 0 -2.5rem; border: 0.4rem solid rgba(245, 247, 248, .18); border-top-color: #ffd21f; border-radius: 50%; -webkit-animation: spin .9s linear infinite; animation: spin .9s linear infinite; }
+.busy > .spin { display: block; }
+@-webkit-keyframes spin { to { -webkit-transform: rotate(360deg); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* close / back affordance for fingers and mouse pointers; a remote uses its Back key */
+.xbtn { display: none; position: absolute; z-index: 6; left: 2rem; top: 2rem; width: 4.5rem; height: 4.5rem; padding: 1.2rem; border-radius: 50%; background: rgba(15, 28, 38, .62); color: #f5f7f8; }
+.touch .xbtn, .ptr .ui .xbtn, .ptr .osd .xbtn { display: block; }
+
+/* ---------- player ---------- */
+#vid { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; }
+video::-webkit-media-text-track-container { -webkit-transform: translateY(-3.5rem); transform: translateY(-3.5rem); }
+video::cue { font-size: 2.25rem; background: rgba(0, 0, 0, .6); color: #fff; }
+#osd { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; -webkit-transition: opacity .25s ease-out; transition: opacity .25s ease-out; }
+.osd #osd { opacity: 1; }
+.touch #osd { display: none; }
+.keys #player { cursor: none; }
+.keys #player.osd { cursor: default; }
+.ptop { position: absolute; left: 0; top: 0; width: 100%; height: 15rem; padding: 3.5rem 6rem 0; background: rgba(0, 0, 0, .35); background: linear-gradient(180deg, rgba(15, 28, 38, .88), rgba(15, 28, 38, 0)); }
+.ptr .ptop { padding-left: 8.5rem; }
+#pttl { margin-top: 0.3rem; font-size: 3.5rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pbot { position: absolute; left: 0; bottom: 0; width: 100%; padding: 7rem 6rem 2.25rem; background: rgba(0, 0, 0, .45); background: linear-gradient(0deg, rgba(15, 28, 38, .96) 18%, rgba(15, 28, 38, 0)); }
+.ptimes { height: 4.5rem; line-height: 4.5rem; }
+#pcur { font-size: 3.5rem; font-weight: 800; letter-spacing: -0.01em; }
+#prem { float: right; margin-top: 0.9rem; font-size: 1.75rem; font-weight: 600; color: #c3d1dc; }
+#pbz { padding: 1rem 0 1.25rem; }
+#pbar { position: relative; height: 0.625rem; border-radius: 0.625rem; background: rgba(245, 247, 248, .24); }
+#pfill { position: absolute; left: 0; top: 0; height: 100%; width: 0; border-radius: 0.625rem; background: #ffd21f; }
+#pknob { position: absolute; top: 50%; left: 0; width: 1.75rem; height: 1.75rem; margin: -0.875rem 0 0 -0.875rem; border-radius: 50%; background: #f5f7f8; -webkit-transform: scale(.55); transform: scale(.55); -webkit-transition: -webkit-transform .15s ease-out; transition: transform .15s ease-out; }
+.keys #pbar.focus { box-shadow: 0 0 0 0.2rem #56738a; }
+.keys #pbar.focus #pknob { -webkit-transform: scale(1.35); transform: scale(1.35); background: #ffd21f; box-shadow: 0 0 0 0.25rem #0f1c26; }
+#ptip { display: none; position: absolute; bottom: 2.25rem; left: 0; width: 9rem; margin-left: -4.5rem; text-align: center; font-size: 1.75rem; line-height: 2.75rem; font-weight: 700; border-radius: 0.6rem; background: #ffd21f; color: #0f1c26; }
+.seek #ptip { display: block; }
+#pbtns { text-align: center; white-space: nowrap; }
+.pb {
+  display: inline-block; vertical-align: middle; width: 4.5rem; height: 4.5rem; margin: 0 1rem; padding: 1.15rem; border-radius: 50%;
+  background: rgba(245, 247, 248, .1); color: #f5f7f8; font-size: 1.5rem; line-height: 2.2rem; font-weight: 800; text-align: center;
+  -webkit-transition: -webkit-transform .15s ease-out; transition: transform .15s ease-out;
+}
+.pb.pp { width: 6rem; height: 6rem; padding: 1.4rem; background: #f5f7f8; color: #0f1c26; }
+.pb.hid { display: none; }
+#b-cc { padding: 1.15rem 0; }
+#b-cc.offx { color: #9fb3c2; text-decoration: line-through; }
+.keys .pb.focus { background: #ffd21f; color: #0f1c26; -webkit-transform: scale(1.14); transform: scale(1.14); box-shadow: 0 0 0 0.25rem #f5f7f8; }
+#pcap { height: 2rem; margin-top: 1rem; text-align: center; font-size: 1.375rem; color: #9fb3c2; }
+
+/* ---------- photo viewer ---------- */
+.vl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: no-repeat center; background-size: contain; opacity: 0; -webkit-transition: opacity .6s ease-out; transition: opacity .6s ease-out; }
+.vl.on { opacity: 1; }
+#vpos { position: absolute; left: 6rem; top: 3rem; height: 3rem; padding: 0 1.1rem; border-radius: 0.3rem; background: rgba(15, 28, 38, .6); line-height: 3rem; font-size: 1.75rem; font-weight: 700; }
+.ptr #vpos { left: 8rem; }
+.vbtn { display: none; position: absolute; right: 6rem; top: 3rem; height: 3rem; padding: 0 1.4rem; border-radius: 0.3rem; background: rgba(15, 28, 38, .6); line-height: 3rem; font-size: 1.5rem; font-weight: 700; }
+.ss .vbtn { display: block; background: #ffd21f; color: #0f1c26; }
+.touch .ui .vbtn, .ptr .ui .vbtn { display: block; }
+#vmsg { display: none; position: absolute; left: 12%; right: 12%; top: 44%; text-align: center; font-size: 1.75rem; color: #9fb3c2; }
+.verr #vmsg { display: block; }
+.vnav { display: none; position: absolute; top: 50%; width: 5rem; height: 5rem; margin-top: -2.5rem; padding: 1.25rem; border-radius: 50%; background: rgba(15, 28, 38, .6); }
+#vprev { left: 3rem; } #vnext { right: 3rem; }
+.ptr .ui .vnav { display: block; }
+#vhint { position: absolute; left: 0; right: 0; bottom: 3.5rem; text-align: center; font-size: 1.5rem; color: #f5f7f8; opacity: 0; -webkit-transition: opacity .25s; transition: opacity .25s; }
+.keys .ui #vhint { opacity: 1; }
+.info #vhint { opacity: 0 !important; }
+#vinfo { position: absolute; left: 0; right: 0; bottom: 0; padding: 7rem 6rem 3.25rem; background: rgba(15, 28, 38, .7); background: linear-gradient(0deg, rgba(15, 28, 38, .95) 25%, rgba(15, 28, 38, 0)); opacity: 0; -webkit-transform: translateY(2rem); transform: translateY(2rem); -webkit-transition: opacity .22s ease-out, -webkit-transform .22s ease-out; transition: opacity .22s ease-out, transform .22s ease-out; }
+.info #vinfo, .touch .ui #vinfo { opacity: 1; -webkit-transform: none; transform: none; }
+#vttl { font-size: 2.5rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#vmeta { margin-top: 0.4rem; font-size: 1.5rem; color: #9fb3c2; }
+#vmeta span { margin-right: 2rem; }
+#vprog { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 0.375rem; }
+.ss #vprog { display: block; }
+#vbar { display: block; width: 100%; height: 100%; background: #ffd21f; -webkit-transform: scaleX(0); transform: scaleX(0); -webkit-transform-origin: 0 50%; transform-origin: 0 50%; }
+#vbar.run { -webkit-transform: none; transform: none; -webkit-transition: -webkit-transform 5s linear; transition: transform 5s linear; }
+
+/* ---------- dialog, toast ---------- */
+#dlg { background: rgba(15, 28, 38, .86); z-index: 20; }
+.box { position: absolute; left: 50%; top: 50%; width: 58rem; max-width: 92%; padding: 3.25rem 3.5rem 3rem; border-radius: 1rem; background: #182a37; box-shadow: 0 0 0 0.125rem #35526a; -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%); }
+.box h2 { margin: 0.6rem 0 1rem; font-size: 2.75rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.01em; max-height: 6.4rem; overflow: hidden; }
+.box p { font-size: 1.625rem; line-height: 1.45; color: #c3d1dc; margin-bottom: 0.75rem; }
+.box .bact { margin-top: 2.25rem; white-space: normal; }
+#toast { position: absolute; z-index: 30; left: 50%; bottom: 3.5rem; width: 44rem; max-width: 92%; padding: 1rem 2rem; border-radius: 0.3rem; background: #22394a; box-shadow: 0 0 0 0.125rem #ff9f43; font-size: 1.5rem; text-align: center; opacity: 0; -webkit-transform: translate(-50%, 8rem); transform: translate(-50%, 8rem); -webkit-transition: opacity .25s ease-out, -webkit-transform .25s ease-out; transition: opacity .25s ease-out, transform .25s ease-out; }
+#toast.on { opacity: 1; -webkit-transform: translate(-50%, 0); transform: translate(-50%, 0); }
+
+/* ---------- touch and narrow screens: Home flows and the page scrolls ---------- */
+.touch .home, .compact .home { position: static; height: auto; overflow: visible; }
+.touch .bb, .compact .bb { position: relative; }
+.touch .rwin, .compact .rwin { position: relative; top: auto; overflow: visible; margin-top: -3.5rem; }
+.touch .rows, .compact .rows, .touch .strip { -webkit-transform: none !important; transform: none !important; }
+.touch .row, .compact .row { height: auto; margin-bottom: 1.5rem; }
+.touch .track { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 0.5rem; }
+.touch .strip { display: inline-block; vertical-align: top; }
+
+/* ---------- compact: narrow portrait screens (phones, small tablets) ---------- */
+.compact body { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.compact #view { padding-bottom: 3rem; padding-bottom: calc(3rem + env(safe-area-inset-bottom)); }
+.compact #nav { height: auto; padding: 0.6rem 1.6rem 0; padding-top: calc(0.6rem + env(safe-area-inset-top)); line-height: 4.4rem; }
+.compact .wm { position: static; float: left; font-size: 1.7rem; }
+.compact #tabs { float: right; margin: 0 -0.8rem 0 0; }
+.compact .tab { height: 4.4rem; padding: 0 1.1rem; margin: 0; font-size: 1.55rem; }
+.compact .tab.act:after { left: 1.1rem; right: 1.1rem; bottom: 0.5rem; }
+.compact #nr { display: none; }
+.compact .bb { height: auto; }
+.compact .bart { position: relative; height: 0; padding-top: 56.25%; }
+.compact .bl { background-position: center; }
+.compact .bsh { background: linear-gradient(0deg, #0f1c26 0%, rgba(15, 28, 38, 0) 45%), linear-gradient(180deg, rgba(15, 28, 38, .8) 0%, rgba(15, 28, 38, 0) 38%); }
+.compact .btx { position: relative; left: auto; bottom: auto; width: auto; margin-top: -2.2rem; padding: 0 1.6rem; }
+.compact .btx h1 { font-size: 3rem; max-height: 6.4rem; letter-spacing: -0.02em; }
+.compact .btx h1.long { font-size: 2.3rem; max-height: 7.4rem; }
+.compact .bmeta { margin-top: 0.7rem; font-size: 1.45rem; white-space: normal; }
+.compact .bmeta span { margin-right: 1.1rem; }
+.compact .hbar { width: 14rem; }
+.compact .bact { margin-top: 1.5rem; }
+.compact .btn { height: 4.8rem; padding: 0 2.2rem; margin-right: 0.9rem; font-size: 1.6rem; line-height: 4.8rem; }
+.compact .rwin { margin-top: 2.6rem; }
+.compact .rows { padding-top: 0; }
+.compact .rt { padding: 0 1.6rem; font-size: 1.9rem; line-height: 2.4rem; }
+.compact .track { padding-top: 1rem; }
+.compact .strip { padding-left: 1.6rem; }
+.compact .strip .end { width: 0.4rem; }
+.compact .card { width: 24rem; margin-right: 1rem; }
+.compact .art { height: 13.5rem; }
+.compact .tile { margin-right: 1rem; }
+.compact .more .art { line-height: 13.5rem; }
+.compact .ttl { font-size: 1.5rem; }
+.compact .sub, .compact .dur, .compact .tag { font-size: 1.35rem; }
+.compact .gt { padding: 7.4rem 1.6rem 0.4rem; padding-top: calc(7.4rem + env(safe-area-inset-top)); font-size: 3rem; }
+.compact .gt small { font-size: 1.45rem; margin-left: 1rem; }
+.compact .grid { padding: 1rem 0.6rem 0.4rem 1.6rem; }
+.compact .grid .card { margin: 0 1rem 1.4rem 0; }
+.compact .grid .tile { margin: 0 0.5rem 0.5rem 0; }
+.compact .pg { padding-right: 1.1rem; }
+.compact .mini { padding: 9rem 1.6rem 3rem; }
+.compact .state { padding: 9rem 1.6rem 0; padding-top: calc(9rem + env(safe-area-inset-top)); }
+.compact .state .pic { display: none; }
+.compact .state h1 { font-size: 3.2rem; }
+.compact .state p { font-size: 1.7rem; }
+.compact .sk-bb { height: 34rem; }
+.compact .sk-bb i, .compact .sk-row { left: 1.6rem; padding-left: 1.6rem; }
+.compact .sk-bb .s1 { width: 26rem; height: 3.4rem; }
+.compact .xbtn { left: 1.2rem; top: 1.2rem; top: calc(1.2rem + env(safe-area-inset-top)); width: 4.6rem; height: 4.6rem; }
+.compact #vpos { left: 7rem; top: 1.8rem; top: calc(1.8rem + env(safe-area-inset-top)); height: 3.4rem; line-height: 3.4rem; font-size: 1.6rem; }
+.compact .vbtn { right: 1.2rem; top: 1.2rem; top: calc(1.2rem + env(safe-area-inset-top)); height: 4.6rem; line-height: 4.6rem; padding: 0 1.8rem; font-size: 1.6rem; }
+.compact #vinfo { padding: 5rem 1.6rem 2.4rem; padding-bottom: calc(2.4rem + env(safe-area-inset-bottom)); }
+.compact #vttl { font-size: 2rem; }
+.compact #vmeta { font-size: 1.4rem; }
+.compact #vmeta span { margin-right: 1.2rem; }
+.compact .ptop { height: auto; padding: 2rem 1.6rem 5rem; padding-top: calc(2rem + env(safe-area-inset-top)); }
+.compact.ptr .ptop { padding-left: 7rem; }
+.compact #pttl { font-size: 2.4rem; white-space: normal; max-height: 5.4rem; }
+.compact .pbot { padding: 6rem 1.6rem 2rem; padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
+.compact #pcur { font-size: 2.8rem; }
+.compact #prem { font-size: 1.5rem; }
+.compact .pb { margin: 0 0.5rem; }
+.compact .box { padding: 2.4rem 2.2rem 2rem; }
+.compact .box h2 { font-size: 2.3rem; }
+.compact .box p { font-size: 1.6rem; }
+.compact .box .btn { margin-bottom: 0.9rem; }
+.compact #toast { bottom: 2rem; bottom: calc(2rem + env(safe-area-inset-bottom)); font-size: 1.5rem; border-radius: 1.4rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { -webkit-transition-duration: 0s !important; transition-duration: 0s !important; }
+  .btx.in { -webkit-animation: none; animation: none; }
+  #vbar.run { -webkit-transition-duration: 5s !important; transition-duration: 5s !important; }
+}
+</style>
 </head>
 <body>
 <div id="page">
   <div id="nav">
-    <div class="wm">HOME<b>FLIX</b></div>
+    <div class="wm"><i></i>HomeFlix</div>
     <div id="tabs" class="zone"><div class="tab f" id="t-home">Home</div><div class="tab f" id="t-videos">Videos</div><div class="tab f" id="t-photos">Photos</div></div>
     <div id="nr"><span id="lname"></span><span id="clock"></span></div>
   </div>
@@ -52,6 +373,11 @@
 
 <div id="dlg" class="layer"></div>
 <div id="toast"></div>
+<noscript><p style="position:absolute;left:0;top:0;width:100%;padding:60px;background:#0f1c26;font-size:32px"><a href="/basic" style="color:#ffd21f">Open the simple view</a></p></noscript>
+<script>
+/* If the app has not started after a while, this TV's browser cannot run it: go to the simple view the Mac builds itself. */
+window.hfBoot = setTimeout(function () { if (!window.hfOk) { window.location.replace('/basic'); } }, 15000);
+</script>
 <script src="tv.js"></script>
 </body>
 </html>
