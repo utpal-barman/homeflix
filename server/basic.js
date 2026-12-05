@@ -4,6 +4,7 @@
 // arrow keys can reach, and the browser's built-in video controls.
 
 const PAGE_SIZE = 60;
+let BASE = '/basic';   // set per call by render(); rendering is synchronous
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -66,7 +67,7 @@ function videoRow(it) {
   const sub = [it.collection];
   if (it.duration) sub.push(clock(it.duration));
   if (it.playable === 'no') sub.push('May not play on this TV');
-  return '<a class="it" href="/basic/video/' + it.id + '"><img src="' + esc(it.thumb) + '" alt="" width="192" height="108">' +
+  return '<a class="it" href="' + BASE + '/video/' + it.id + '"><img src="' + esc(it.thumb) + '" alt="" width="192" height="108">' +
     '<b>' + esc(it.title) + '</b><span>' + esc(sub.join(', ')) + '</span></a>';
 }
 
@@ -74,39 +75,39 @@ function home(lib) {
   let body = '<h1>' + esc(lib.name) + '</h1>';
   if (!lib.videos.length && !lib.photos.length) {
     return page(lib.name, body + '<p>Nothing to watch yet. On your computer, open HomeFlix and add videos or photos, then open this page again.</p>' +
-      '<a class="big" href="/basic">Check again</a>');
+      '<a class="big" href="' + BASE + '">Check again</a>');
   }
-  body += '<p>Simple view for older TVs.</p>' + top([['/basic/videos', 'All videos (' + lib.videos.length + ')'], ['/basic/photos', 'All photos (' + lib.photos.length + ')'], ['/', 'Full version']]);
+  body += '<p>Simple view for older TVs.</p>' + top([[BASE + '/videos', 'All videos (' + lib.videos.length + ')'], [BASE + '/photos', 'All photos (' + lib.photos.length + ')']].concat(lib.simpleOnly ? [] : [['/', 'Full version']]));
   if (lib.continueWatching.length) body += '<h2>Continue watching</h2>' + lib.continueWatching.slice(0, 6).map(videoRow).join('');
   if (lib.videos.length) {
     body += '<h2>Newest videos</h2>' + lib.videos.slice(0, 12).map(videoRow).join('');
-    if (lib.videos.length > 12) body += '<a class="big" href="/basic/videos">See all ' + lib.videos.length + ' videos</a>';
+    if (lib.videos.length > 12) body += '<a class="big" href="' + BASE + '/videos">See all ' + lib.videos.length + ' videos</a>';
   }
   if (lib.photos.length) {
     body += '<h2>Newest photos</h2>' + lib.photos.slice(0, 8).map(photoTile).join('');
-    if (lib.photos.length > 8) body += '<p><a class="big" href="/basic/photos">See all ' + lib.photos.length + ' photos</a></p>';
+    if (lib.photos.length > 8) body += '<p><a class="big" href="' + BASE + '/photos">See all ' + lib.photos.length + ' photos</a></p>';
   }
   return page(lib.name, body);
 }
 
 function photoTile(it) {
-  return '<a class="ph" href="/basic/photo/' + it.id + '"><img src="' + esc(it.thumb) + '" alt="' + esc(it.title) + '" width="288" height="216"></a>';
+  return '<a class="ph" href="' + BASE + '/photo/' + it.id + '"><img src="' + esc(it.thumb) + '" alt="' + esc(it.title) + '" width="288" height="216"></a>';
 }
 
 function videos(lib, n) {
   const p = pageOf(lib.videos, n);
-  return page('Videos', top([['/basic', 'Back']]) + '<h1>Videos</h1>' +
-    (p.items.length ? p.items.map(videoRow).join('') : '<p>No videos yet.</p>') + pager('/basic/videos?page=', p.no, lib.videos.length));
+  return page('Videos', top([[BASE, 'Back']]) + '<h1>Videos</h1>' +
+    (p.items.length ? p.items.map(videoRow).join('') : '<p>No videos yet.</p>') + pager(BASE + '/videos?page=', p.no, lib.videos.length));
 }
 
 function photos(lib, n) {
   const p = pageOf(lib.photos, n);
-  return page('Photos', top([['/basic', 'Back']]) + '<h1>Photos</h1>' +
-    (p.items.length ? p.items.map(photoTile).join('') : '<p>No photos yet.</p>') + pager('/basic/photos?page=', p.no, lib.photos.length));
+  return page('Photos', top([[BASE, 'Back']]) + '<h1>Photos</h1>' +
+    (p.items.length ? p.items.map(photoTile).join('') : '<p>No photos yet.</p>') + pager(BASE + '/photos?page=', p.no, lib.photos.length));
 }
 
 function video(lib, it) {
-  let body = top([['/basic', 'Back']]) + '<h1>' + esc(it.title) + '</h1>';
+  let body = top([[BASE, 'Back']]) + '<h1>' + esc(it.title) + '</h1>';
   if (it.playable !== 'yes' && it.note) body += '<p>' + esc(it.note) + '</p>';
   body += '<video src="' + esc(it.src) + '" poster="' + esc(it.thumb) + '&amp;w=1280" controls autoplay>' +
     'This TV browser cannot play videos in a web page.</video>' +
@@ -118,15 +119,17 @@ function photo(lib, it) {
   const i = lib.photos.findIndex(function (p) { return p.id === it.id; });
   const prev = lib.photos[i - 1], next = lib.photos[i + 1];
   const links = [];
-  if (next) links.push(['/basic/photo/' + next.id, 'Next']);
-  if (prev) links.push(['/basic/photo/' + prev.id, 'Previous']);
-  links.push(['/basic/photos?page=' + (Math.floor(i / PAGE_SIZE) + 1), 'All photos']);
-  return page(it.title, top(links) + '<img class="full" src="/photo/' + it.id + '?w=1280" alt="' + esc(it.title) + '">' +
+  if (next) links.push([BASE + '/photo/' + next.id, 'Next']);
+  if (prev) links.push([BASE + '/photo/' + prev.id, 'Previous']);
+  links.push([BASE + '/photos?page=' + (Math.floor(i / PAGE_SIZE) + 1), 'All photos']);
+  return page(it.title, top(links) + '<img class="full" src="' + esc(it.full || '/photo/' + it.id + '?w=1280') + '" alt="' + esc(it.title) + '">' +
     '<p>' + esc(it.title) + ', ' + (i + 1) + ' of ' + lib.photos.length + '</p>');
 }
 
 // HTML for a /basic path, or null when there is no such page. `segments` excludes "basic".
-function render(lib, segments, query) {
+// `base` is where these pages live ("/basic" on the Mac; the relay passes its own).
+function render(lib, segments, query, base) {
+  BASE = base || '/basic';
   const find = function (list, id) { return list.find(function (x) { return x.id === id; }) || null; };
   if (!segments.length) return home(lib);
   if (segments.length === 1 && segments[0] === 'videos') return videos(lib, query.get('page'));
