@@ -487,8 +487,9 @@ button { font-family: inherit; cursor: pointer; }
     $('other').style.display = 'inline-block';
     try { $('other').focus(); } catch (e) {}
   } else if (!W.RTCPeerConnection || !W.EventSource || !W.Blob || !W.URL) {
-    status('This TV cannot connect this way', 'Its web browser is too old to watch straight from another browser. On your computer, get HomeFlix for Mac from homeflix.surge.sh. It works with older TVs.', false);
-    $('other').style.display = 'inline-block';
+    /* too old to link directly: hand over to the relay, which serves plain pages */
+    status('One moment', 'This TV has an older browser, so it is taking the longer way round.', false);
+    W.location.replace((/^(localhost|127\.0\.0\.1)$/.test(W.location.hostname) ? 'http://localhost:8792' : 'https://homeflix-relay.onrender.com') + '/tv/' + room);
   } else {
     dial();
   }

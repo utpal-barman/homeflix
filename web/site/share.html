@@ -52,6 +52,15 @@ body.over { outline: 0.4rem solid #ffd21f; outline-offset: -0.4rem; }
 #state.on { background: #ffd21f; color: #0f1c26; }
 #tv .small { margin-top: 1.1rem; max-width: 36rem; color: #3b4f5e; font-size: 0.95rem; }
 #tv a { color: #0f1c26; font-weight: bold; }
+.oldtv { margin-top: 1.8rem; padding-top: 1.2rem; max-width: 36rem; border-top: 0.15rem solid #0f1c26; }
+.oldtv label { display: block; font-size: 1.15rem; font-weight: bold; cursor: pointer; }
+.oldtv input { width: 1.2rem; height: 1.2rem; margin: 0 0.5rem 0 0; vertical-align: -0.15rem; accent-color: #0f1c26; }
+.oldtv p { margin-top: 0.5rem; color: #3b4f5e; font-size: 0.95rem; }
+#old-state { font-weight: bold; color: #0f1c26; }
+#old-state.on { display: inline-block; padding: 0.4rem 0.8rem; background: #ffd21f; }
+.knock { margin-top: 1.2rem; padding: 1rem 1.2rem 0.4rem; max-width: 36rem; background: #ffffff; border-left: 0.35rem solid #0f1c26; }
+.knock p { margin-bottom: 0.8rem; font-weight: bold; }
+.knock .alt { background: #dfe6eb; color: #0f1c26; }
 
 .foot { padding: 1.4rem 0 2rem; font-size: 0.9rem; color: #9fb3c2; }
 .foot p { max-width: 40rem; margin-bottom: 0.6rem; }
@@ -94,13 +103,18 @@ body.over { outline: 0.4rem solid #ffd21f; outline-offset: -0.4rem; }
     <div id="state" role="status">Waiting for a screen to connect</div>
     <p class="small">Keep this page open while you watch. The TV and this computer must be on the same Wi-Fi.</p>
     <p class="small">On a phone, tablet or another computer, open <a id="link" href="#"></a> instead.</p>
-    <p class="small">If the TV says it cannot connect this way, its browser is too old for it. <a href="./#mac">HomeFlix for Mac</a> works with older TVs.</p>
+    <div id="knocks"></div>
+    <div class="oldtv">
+      <label><input type="checkbox" id="old"> Let older TVs watch too</label>
+      <p>Older TVs cannot connect straight to this computer. With this on, what they watch travels out through a HomeFlix relay on the internet and back to your home. Nothing is stored there, but it does leave your home while it plays, and big videos may pause on a slow connection. Newer TVs still connect directly.</p>
+      <p id="old-state" role="status"></p>
+    </div>
   </div>
 </div>
 
 <div class="foot">
   <div class="wrap">
-    <p>How it works: this browser and the TV&rsquo;s browser connect straight to each other over your Wi-Fi, and the files travel only between them. To find each other they pass one short connection note through a public relay (ntfy.sh). That note holds no file, no file name and nothing about you.</p>
+    <p>How it works: this browser and the TV&rsquo;s browser connect straight to each other over your Wi-Fi, and the files travel only between them. To find each other they pass one short connection note through a public relay (ntfy.sh). That note holds no file, no file name and nothing about you. If you turn on older TVs, those screens watch through the relay described above instead.</p>
     <p>HomeFlix is free and open: <a href="https://github.com/utpal-barman/homeflix">read the code</a>.</p>
   </div>
 </div>
@@ -214,6 +228,8 @@ body.over { outline: 0.4rem solid #ffd21f; outline-offset: -0.4rem; }
     draw();
     warm();
     if (items.size) { listen(); } else { hush(); }
+    oldTvs();
+    if (helper) { fetch(helperUrl('changed'), { method: 'POST' }).catch(function () {}); }
     screens.forEach(function (s) { frame(s, 0, 3).catch(function () {}); });
   }
 
@@ -300,6 +316,21 @@ body.over { outline: 0.4rem solid #ffd21f; outline-offset: -0.4rem; }
     await frame(dc, id, 1);
   }
 
+  // The bytes a screen asked for: the list, a picture, or part of a file.
+  async function produce(q) {
+    if (q.t === 'list') { return new TextEncoder().encode(JSON.stringify(listing())).buffer; }
+    var it = items.get(+q.f);
+    if (!it) { throw new Error('gone'); }
+    if (q.t === 'thumb') { return picture(it, 480); }
+    if (q.t === 'photo') { return picture(it, 1920); }
+    if (q.t === 'read') {
+      var s = Math.max(0, +q.s || 0), e = Math.min(it.file.size - 1, +q.e, s + MAX_READ - 1);
+      if (!(e >= s)) { throw new Error('range'); }
+      return it.file.slice(s, e + 1).arrayBuffer();
+    }
+    throw new Error('what');
+  }
+
   async function answer(dc, text) {
     var q;
     try { q = JSON.parse(text); } catch (e) { return; }
@@ -307,19 +338,7 @@ body.over { outline: 0.4rem solid #ffd21f; outline-offset: -0.4rem; }
     if (q.t === 'x') { dc.hfLive.delete(id); return; }
     dc.hfLive.add(id);
     try {
-      if (q.t === 'list') {
-        await reply(dc, id, new TextEncoder().encode(JSON.stringify(listing())).buffer);
-      } else {
-        var it = items.get(+q.f);
-        if (!it) { throw new Error('gone'); }
-        if (q.t === 'thumb') { await reply(dc, id, await picture(it, 480)); }
-        else if (q.t === 'photo') { await reply(dc, id, await picture(it, 1920)); }
-        else if (q.t === 'read') {
-          var s = Math.max(0, +q.s || 0), e = Math.min(it.file.size - 1, +q.e, s + MAX_READ - 1);
-          if (!(e >= s)) { throw new Error('range'); }
-          await reply(dc, id, await it.file.slice(s, e + 1).arrayBuffer());
-        } else { throw new Error('what'); }
-      }
+      await reply(dc, id, await produce(q));
     } catch (err) {
       frame(dc, id, 2).catch(function () {});
     }
@@ -346,12 +365,13 @@ body.over { outline: 0.4rem solid #ffd21f; outline-offset: -0.4rem; }
   }
   try { room = localStorage.getItem('hf-room') || ''; } catch (e) {}
   if (!/^9\d{6}$/.test(room)) { room = newRoom(); try { localStorage.setItem('hf-room', room); } catch (e) {} }
-  $('code').textContent = room.charAt(0) + ' ' + room.substr(1, 3) + ' ' + room.substr(4);
-  (function () {
+  function showLink() {
     var url = new URL('watch.html?r=' + room, location.href);
     $('link').href = url.href;
     $('link').textContent = url.host + url.pathname + url.search;
-  }());
+  }
+  $('code').textContent = room.charAt(0) + ' ' + room.substr(1, 3) + ' ' + room.substr(4);
+  showLink();
 
   function gathered(pc) {
     return new Promise(function (resolve) {
@@ -403,6 +423,77 @@ body.over { outline: 0.4rem solid #ffd21f; outline-offset: -0.4rem; }
     showState();
   }
   function hush() { if (relay) { relay.close(); relay = null; } }
+
+  // ---- older TVs: answer through the relay instead of a direct link ----
+  var HELPER = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8792' : 'https://homeflix-relay.onrender.com';
+  var helper = null, helperKey = '', helperUp = false, wanted = false;
+  try { wanted = localStorage.getItem('hf-old') === '1'; } catch (e) {}
+
+  function helperUrl(path) { return HELPER + '/host/' + room + '/' + path + (path.indexOf('?') === -1 ? '?' : '&') + 'key=' + helperKey; }
+  function oldState(msg, on) { $('old-state').textContent = msg; $('old-state').className = on ? 'on' : ''; }
+  function showCode() { $('code').textContent = room.charAt(0) + ' ' + room.substr(1, 3) + ' ' + room.substr(4); }
+
+  async function serveOld(q) {
+    try {
+      var bytes = await produce(q);
+      await fetch(helperUrl('reply/' + q.id), { method: 'POST', body: bytes });
+    } catch (e) {
+      fetch(helperUrl('reply/' + q.id + '?fail=1'), { method: 'POST' }).catch(function () {});
+    }
+  }
+
+  function knock(q) {
+    var box = document.createElement('div'), p = document.createElement('p'), yes = document.createElement('button'), no = document.createElement('button');
+    box.className = 'knock';
+    p.textContent = 'A screen is asking to watch (from ' + String(q.from).slice(0, 45) + '). If that is your TV, allow it.';
+    yes.type = no.type = 'button'; yes.className = 'go'; no.className = 'alt';
+    yes.textContent = 'Allow'; no.textContent = 'Do not allow';
+    var pick = function (ok) { return function () { fetch(helperUrl('allow?n=' + encodeURIComponent(q.n) + '&ok=' + ok), { method: 'POST' }).catch(function () {}); box.remove(); }; };
+    yes.onclick = pick(1); no.onclick = pick(0);
+    box.appendChild(p); box.appendChild(yes); box.appendChild(no);
+    $('knocks').appendChild(box);
+    yes.focus();
+  }
+
+  function oldTvs() {
+    var should = wanted && items.size > 0;
+    $('old').checked = wanted;
+    if (!should) {
+      if (helper) { helper.close(); helper = null; helperUp = false; fetch(helperUrl('close'), { method: 'POST', keepalive: true }).catch(function () {}); }
+      $('knocks').textContent = '';
+      oldState(wanted ? 'Choose a folder first.' : '', false);
+      return;
+    }
+    if (helper) { return; }
+    if (!helperKey) { helperKey = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+    oldState('Getting ready for older TVs. This can take up to a minute.', false);
+    var mine = helper = new EventSource(helperUrl('events'));
+    var failures = 0;
+    mine.onopen = function () { failures = 0; helperUp = true; oldState('Older TVs can connect with the same code.', true); };
+    mine.onmessage = function (ev) {
+      var q;
+      try { q = JSON.parse(ev.data); } catch (e) { return; }
+      if (q.t === 'ask') { knock(q); } else if (q.id) { serveOld(q); }
+    };
+    mine.onerror = function () {
+      if (helper !== mine) { return; }
+      helperUp = false;
+      if (mine.readyState !== 2) { oldState('Getting ready for older TVs. This can take up to a minute.', false); return; }
+      // closed for good: the code may be in use by someone else, or the relay is unreachable
+      helper = null;
+      if (++failures && navigator.onLine !== false) {
+        fetch(HELPER + '/host/' + room + '/ping?key=' + helperKey, { method: 'POST' }).then(function (r) {
+          if (r.status === 409) { room = newRoom(); try { localStorage.setItem('hf-room', room); } catch (e) {} showCode(); showLink(); hush(); if (items.size) { listen(); } }
+          setTimeout(oldTvs, 3000);
+        }, function () { oldState('The relay for older TVs cannot be reached right now. Newer TVs still work.', false); setTimeout(oldTvs, 15000); });
+      }
+    };
+  }
+  $('old').onchange = function () {
+    wanted = this.checked;
+    try { localStorage.setItem('hf-old', wanted ? '1' : '0'); } catch (e) {}
+    oldTvs();
+  };
 
   // ---- choosing ----
   $('add-folder').onclick = function () { $('in-folder').click(); };
