@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeFlix</title>
+<!-- The TV side of sharing from a browser (share.html is the computer side). One file, inline CSS,
+     plain block layout, ES5 syntax. Everything works with arrow keys, OK and Back. -->
+<style>
+html { font-size: 20px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #0f1c26; color: #f5f7f8; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 1rem; line-height: 1.35; }
+* { -webkit-box-sizing: border-box; box-sizing: border-box; }
+h1, p { margin: 0; padding: 0; }
+a { color: #f5f7f8; text-decoration: none; }
+button { font-family: inherit; cursor: pointer; }
+.wm { font-size: 1.3rem; font-weight: bold; letter-spacing: -0.01em; }
+.wm i { display: inline-block; width: 0.75em; height: 0.75em; margin-right: 0.45em; background: #ffd21f; }
+
+#wait { padding: 1.3rem 4% 3rem; }
+#wait h1 { margin-top: 3rem; max-width: 30rem; font-size: 2.4rem; line-height: 1.1; letter-spacing: -0.02em; }
+#wait p { margin-top: 0.8rem; max-width: 32rem; font-size: 1.15rem; color: #c3d1dc; }
+#wait .acts { margin-top: 1.8rem; }
+.btn {
+  display: inline-block; height: 3.4rem; padding: 0 1.8rem; margin: 0 0.7rem 0.7rem 0; border: 0; border-radius: 0;
+  background: #22394a; color: #f5f7f8; font-size: 1.25rem; line-height: 3.4rem; font-weight: bold; vertical-align: top;
+}
+.btn:focus, .btn:hover { background: #ffd21f; color: #0f1c26; outline: 0; }
+
+#lib { display: none; padding: 1.1rem 3% 3rem; }
+.head { overflow: hidden; padding-bottom: 1rem; }
+.head .wm { float: left; line-height: 3rem; margin-right: 2rem; }
+.tab { float: left; height: 3rem; padding: 0 1.3rem; margin-right: 0.4rem; border: 0; border-radius: 0; background: none; color: #9fb3c2; font-size: 1.2rem; font-weight: bold; }
+.tab.on { color: #f5f7f8; border-bottom: 0.2rem solid #ffd21f; }
+.tab:focus, .tab:hover { background: #ffd21f; color: #0f1c26; outline: 0; }
+#grid { overflow: hidden; margin: 0 -0.5rem; }
+.t { float: left; width: 25%; padding: 0.5rem; }
+.t .pic { display: block; position: relative; height: 0; padding-top: 56.25%; background: #182a37; overflow: hidden; }
+.photos .t .pic { padding-top: 75%; }
+.t img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.t b { display: block; padding: 0.45rem 0.5rem 0; font-size: 1.05rem; line-height: 1.25; height: 3.1rem; overflow: hidden; }
+.t span.sub { display: block; padding: 0 0.5rem 0.4rem; font-size: 0.85rem; color: #9fb3c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t:focus { outline: 0; }
+.t:focus .pic, .t:hover .pic { outline: 0.3rem solid #ffd21f; }
+.t:focus b, .t:focus span.sub { background: #ffd21f; color: #0f1c26; }
+.more { clear: both; display: block; margin: 0.5rem; padding: 1rem; background: #22394a; font-size: 1.2rem; font-weight: bold; text-align: center; }
+.more:focus, .more:hover { background: #ffd21f; color: #0f1c26; outline: 0; }
+#none { display: none; padding: 2rem 0; max-width: 32rem; font-size: 1.15rem; color: #c3d1dc; }
+
+#play { display: none; position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: #000000; z-index: 5; }
+#stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; outline: 0; }
+#stage video, #stage img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; background: #000000; }
+#top { position: absolute; left: 0; top: 0; width: 100%; padding: 0.8rem 1rem; background: #0f1c26; z-index: 6; overflow: hidden; }
+#back { float: left; height: 2.8rem; line-height: 2.8rem; padding: 0 1.2rem; margin: 0 1rem 0 0; font-size: 1.05rem; }
+#name { line-height: 2.8rem; font-size: 1.15rem; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#note { display: none; position: absolute; left: 0; bottom: 0; width: 100%; padding: 1rem 1.2rem; background: #0f1c26; font-size: 1.15rem; z-index: 6; }
+
+@media (min-width: 1100px) { html { font-size: 24px; } }
+@media (min-width: 1700px) { html { font-size: 32px; } }
+@media (max-width: 900px) { .t { width: 33.33%; } }
+@media (max-width: 560px) {
+  html { font-size: 16px; }
+  .t { width: 50%; }
+  #wait h1 { font-size: 1.9rem; }
+  .head .wm { float: none; }
+}
+</style>
+</head>
+<body>
+
+<div id="wait">
+  <div class="wm"><i></i>HomeFlix</div>
+  <h1 id="w-title">Connecting to your computer</h1>
+  <p id="w-text">Keep the HomeFlix page open on your computer.</p>
+  <div class="acts">
+    <button class="btn" id="retry" type="button" style="display:none">Try again</button>
+    <a class="btn" id="other" href="./" style="display:none">Type another code</a>
+  </div>
+</div>
+
+<div id="lib">
+  <div class="head">
+    <div class="wm"><i></i>HomeFlix</div>
+    <button class="tab" id="tab-videos" type="button"></button>
+    <button class="tab" id="tab-photos" type="button"></button>
+  </div>
+  <p id="none"></p>
+  <div id="grid"></div>
+</div>
+
+<div id="play">
+  <div id="stage" tabindex="0"></div>
+  <div id="top"><button class="btn" id="back" type="button">Back</button><div id="name"></div></div>
+  <div id="note" role="status"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var W = window, D = document, N = navigator, RELAY = 'https://ntfy.sh/', PAGE = 120, PIECE = 1048576;
+  function $(id) { return D.getElementById(id); }
+  function text(el, s) { el.innerHTML = ''; el.appendChild(D.createTextNode(s)); }
+
+  if (W.location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(W.location.hostname)) {
+    W.location.replace('https://' + W.location.host + W.location.pathname + W.location.search);
+    return;
+  }
+
+  /*safe-sdp*/
+  function safeSdp(sdp) {
+    var lines = String(sdp || '').split(/\r?\n/), out = [], i, m, a;
+    for (i = 0; i < lines.length; i++) {
+      m = /^a=candidate:\S+ \d+ \S+ \d+ (\S+) /.exec(lines[i]);
+      if (m) {
+        a = m[1].toLowerCase();
+        if (!/^[0-9a-f-]+\.local$/.test(a) && !/^(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(a)) { continue; }
+      }
+      if (lines[i]) { out.push(lines[i]); }
+    }
+    return out.join('\r\n') + '\r\n';
+  }
+  /*end-safe-sdp*/
+
+  var room = (/[?&]r=(9\d{6})(?:&|$)/.exec(W.location.search || '') || [])[1];
+  var pc = null, dc = null, es = null, timer = 0, tries = 0, open = false;
+  var nextId = 1, waits = {};
+  var lib = null, tab = 'videos', shown = 0, worker = false;
+  var thumbs = {}, queue = [], busy = 0;
+  var now = null;   // what is on screen in the player: { kind, index, token, req, url }
+
+  // ---------- screens ----------
+  function screen(which) {
+    $('wait').style.display = which === 'wait' ? 'block' : 'none';
+    $('lib').style.display = which === 'lib' ? 'block' : 'none';
+  }
+  function status(title, body, retry) {
+    text($('w-title'), title); text($('w-text'), body);
+    $('retry').style.display = retry ? 'inline-block' : 'none';
+    $('other').style.display = retry ? 'inline-block' : 'none';
+    if (!now) { screen('wait'); if (retry) { try { $('retry').focus(); } catch (e) {} } }
+  }
+
+  // ---------- the link to the computer ----------
+  function hang() {
+    clearTimeout(timer);
+    if (es) { es.close(); es = null; }
+    if (dc) { dc.onopen = dc.onclose = dc.onmessage = null; try { dc.close(); } catch (e) {} dc = null; }
+    if (pc) { try { pc.close(); } catch (e2) {} pc = null; }
+    open = false;
+    failAll();
+  }
+  function failAll() {
+    var old = waits, k;
+    waits = {};
+    for (k in old) { if (old.hasOwnProperty(k)) { old[k].cb(new Error('lost')); } }
+  }
+  function post(to, obj) {
+    var x = new XMLHttpRequest();
+    x.open('POST', RELAY + 'hfx' + room + to);
+    x.send(JSON.stringify(obj));
+  }
+  function gathered(p, cb) {
+    var done = false, t;
+    function go() { if (!done) { done = true; clearTimeout(t); cb(); } }
+    if (p.iceGatheringState === 'complete') { return go(); }
+    t = setTimeout(go, 2500);
+    p.onicecandidate = function (ev) { if (!ev.candidate) { go(); } };
+  }
+  function giveUp() {
+    hang();
+    status('Cannot find your computer', 'Check three things. The HomeFlix page is still open on your computer. The code on this TV matches the one it shows. This TV and the computer are on the same Wi-Fi.', true);
+  }
+
+  function dial() {
+    var mine, me = '', i, listening = false, offered = false, sent = false, answered = false;
+    hang();
+    tries++;
+    for (i = 0; i < 8; i++) { me += 'abcdefghijklmnopqrstuvwxyz0123456789'.charAt(Math.floor(Math.random() * 36)); }
+    status(tries > 1 ? 'Still looking for your computer' : 'Connecting to your computer', 'Keep the HomeFlix page open on your computer. This TV and the computer must be on the same Wi-Fi.', false);
+    try {
+      pc = mine = new W.RTCPeerConnection({ iceServers: [] });   // no outside helpers: the link can only form inside the home network
+      dc = pc.createDataChannel('hf');
+    } catch (e) { return giveUp(); }
+    dc.binaryType = 'arraybuffer';
+    dc.onopen = function () { if (mine === pc) { ready(); } };
+    dc.onclose = function () { if (mine === pc) { lost(); } };
+    dc.onmessage = got;
+
+    function send() {
+      if (sent || !listening || !offered || mine !== pc) { return; }
+      sent = true;
+      post('h', { p: me, sdp: safeSdp(pc.localDescription.sdp) });
+    }
+    es = new W.EventSource(RELAY + 'hfx' + room + 'v' + me + '/sse');
+    es.onopen = function () { listening = true; send(); };
+    es.onmessage = function (ev) {
+      var m, note;
+      try { m = JSON.parse(ev.data); note = JSON.parse(m.message); } catch (e) { return; }
+      if (answered || mine !== pc || !note || typeof note.sdp !== 'string') { return; }
+      answered = true;
+      pc.setRemoteDescription({ type: 'answer', sdp: safeSdp(note.sdp) })['catch'](function () {});
+    };
+    pc.createOffer().then(function (o) { return mine.setLocalDescription(o); }).then(function () {
+      gathered(mine, function () { offered = true; send(); });
+    })['catch'](function () {});
+    timer = setTimeout(function () { if (!open) { if (tries < 5) { dial(); } else { giveUp(); } } }, 12000);
+  }
+
+  function ready() {
+    open = true; tries = 0;
+    clearTimeout(timer);
+    if (es) { es.close(); es = null; }
+    load();
+  }
+  function lost() {
+    open = false;
+    failAll();
+    status('The connection dropped', 'Looking for your computer again. Keep the HomeFlix page open on it.', false);
+    clearTimeout(timer);
+    timer = setTimeout(dial, 1500);
+  }
+
+  // Every answer comes as binary frames: 4 bytes request number, 1 byte kind (0 data, 1 end, 2 failed, 3 library changed).
+  function got(ev) {
+    var buf = ev.data, v, id, kind, w, out, at, i;
+    if (!buf || !buf.byteLength || buf.byteLength < 5) { return; }
+    v = new DataView(buf); id = v.getUint32(0); kind = v.getUint8(4);
+    if (kind === 3) { load(); return; }
+    w = waits[id];
+    if (!w) { return; }
+    if (kind === 0) { w.parts.push(new Uint8Array(buf, 5)); w.size += buf.byteLength - 5; return; }
+    delete waits[id];
+    if (kind !== 1) { w.cb(new Error('failed')); return; }
+    out = new Uint8Array(w.size); at = 0;
+    for (i = 0; i < w.parts.length; i++) { out.set(w.parts[i], at); at += w.parts[i].byteLength; }
+    w.cb(null, out);
+  }
+  function req(msg, cb) {
+    var id = nextId++;
+    if (!open || !dc) { setTimeout(function () { cb(new Error('lost')); }, 0); return 0; }
+    msg.id = id;
+    waits[id] = { parts: [], size: 0, cb: cb };
+    try { dc.send(JSON.stringify(msg)); } catch (e) { delete waits[id]; setTimeout(function () { cb(e); }, 0); return 0; }
+    return id;
+  }
+  function drop(id) {
+    if (!id || !waits[id]) { return; }
+    delete waits[id];
+    try { dc.send(JSON.stringify({ t: 'x', id: id })); } catch (e) {}
+  }
+  function utf8(bytes) {
+    var s = '', i;
+    if (W.TextDecoder) { return new W.TextDecoder('utf-8').decode(bytes); }
+    for (i = 0; i < bytes.length; i += 8192) { s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); }
+    return decodeURIComponent(escape(s));
+  }
+
+  // ---------- the library ----------
+  function load() {
+    req({ t: 'list' }, function (err, bytes) {
+      var fresh;
+      if (err) { return; }
+      try { fresh = JSON.parse(utf8(bytes)); } catch (e) { return; }
+      lib = fresh;
+      if (!lib[tab].length && lib[tab === 'videos' ? 'photos' : 'videos'].length) { tab = tab === 'videos' ? 'photos' : 'videos'; }
+      if (now) { return; }
+      draw(true);
+    });
+  }
+
+  function draw(focusFirst) {
+    var grid = $('grid'), list = lib[tab], first;
+    text($('tab-videos'), 'Videos (' + lib.videos.length + ')');
+    text($('tab-photos'), 'Photos (' + lib.photos.length + ')');
+    $('tab-videos').className = 'tab' + (tab === 'videos' ? ' on' : '');
+    $('tab-photos').className = 'tab' + (tab === 'photos' ? ' on' : '');
+    grid.innerHTML = ''; grid.className = tab; shown = 0; queue = [];
+    screen('lib');
+    $('none').style.display = list.length ? 'none' : 'block';
+    if (!list.length) {
+      text($('none'), lib.videos.length + lib.photos.length ? 'Nothing here. Look under the other heading.' : 'Nothing to watch yet. On your computer, choose a folder that has videos or photos.');
+      if (focusFirst) { try { $('tab-' + tab).focus(); } catch (e) {} }
+      return;
+    }
+    more();
+    first = grid.getElementsByTagName('a')[0];
+    if (focusFirst && first) { try { first.focus(); } catch (e2) {} }
+  }
+
+  function more() {
+    var grid = $('grid'), list = lib[tab], end = Math.min(list.length, shown + PAGE), old = grid.lastChild, firstNew = null, i, a, m;
+    if (old && old.className === 'more') { grid.removeChild(old); }
+    for (i = shown; i < end; i++) { a = tile(list[i], i); if (!firstNew) { firstNew = a; } grid.appendChild(a); }
+    shown = end;
+    if (shown < list.length) {
+      m = D.createElement('a'); m.href = '#'; m.className = 'more';
+      text(m, 'Show more (' + (list.length - shown) + ' left)');
+      m.onclick = function () { var f = more(); if (f) { try { f.focus(); } catch (e) {} } return false; };
+      grid.appendChild(m);
+    }
+    pump();
+    return firstNew;
+  }
+
+  function tile(it, index) {
+    var a = D.createElement('a'), pic = D.createElement('span'), img = D.createElement('img'), b, sub;
+    a.href = '#'; a.className = 't';
+    pic.className = 'pic'; img.alt = tab === 'photos' ? it.t : '';
+    img.style.display = 'none';
+    pic.appendChild(img); a.appendChild(pic);
+    if (tab === 'videos') {
+      b = D.createElement('b'); text(b, it.t); a.appendChild(b);
+      sub = D.createElement('span'); sub.className = 'sub'; text(sub, it.f); a.appendChild(sub);
+    }
+    a.onclick = function () { if (tab === 'videos') { playVideo(index); } else { showPhoto(index); } return false; };
+    if (thumbs[it.i]) { img.src = thumbs[it.i]; img.style.display = ''; } else { queue.push({ id: it.i, img: img }); }
+    return a;
+  }
+
+  // small pictures, two at a time, in the order the tiles appear
+  function pump() {
+    var job;
+    while (busy < 2 && queue.length && open) {
+      job = queue.shift();
+      if (thumbs[job.id]) { job.img.src = thumbs[job.id]; job.img.style.display = ''; continue; }
+      busy++;
+      (function (j) {
+        req({ t: 'thumb', f: j.id }, function (err, bytes) {
+          busy--;
+          if (!err && bytes.byteLength) {
+            thumbs[j.id] = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+            j.img.src = thumbs[j.id]; j.img.style.display = '';
+          }
+          pump();
+        });
+      }(job));
+    }
+  }
+
+  // ---------- watching ----------
+  function note(msg) { var n = $('note'); text(n, msg || ''); n.style.display = msg ? 'block' : 'none'; }
+
+  function openPlayer(kind, index) {
+    closeMedia();
+    now = { kind: kind, index: index, token: {}, req: 0, url: '' };
+    $('play').style.display = 'block';
+    text($('name'), lib[kind === 'video' ? 'videos' : 'photos'][index].t);
+    note('');
+    try { $('stage').focus(); } catch (e) {}
+    return now;
+  }
+  function closeMedia() {
+    var stage = $('stage'), v = stage.getElementsByTagName('video')[0];
+    if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} }
+    stage.innerHTML = '';
+    if (now) { drop(now.req); if (now.url) { URL.revokeObjectURL(now.url); } }
+  }
+  function closePlayer() {
+    var was = now, links, a;
+    if (!was) { return; }
+    closeMedia();
+    now = null;
+    $('play').style.display = 'none';
+    if (!open) { screen('wait'); return; }
+    if (!lib) { return; }
+    tab = was.kind === 'video' ? 'videos' : 'photos';
+    if ($('lib').style.display === 'none' || $('grid').className !== tab) { draw(false); }
+    while (shown <= was.index && shown < lib[tab].length) { more(); }
+    links = $('grid').getElementsByTagName('a'); a = links[was.index] || links[0];
+    if (a) { try { a.focus(); } catch (e) {} }
+  }
+
+  function playVideo(index) {
+    var it = lib.videos[index], me = openPlayer('video', index), v = D.createElement('video');
+    v.controls = true; v.autoplay = true; v.tabIndex = -1;
+    v.setAttribute('playsinline', '');
+    v.onerror = function () { if (now === me) { note('This screen cannot play this video. Its file type may not work in this browser. Press Back and try another.'); } };
+    v.onplaying = function () { if (now === me) { note(''); } };
+    $('stage').appendChild(v);
+    if (worker && N.serviceWorker.controller) {
+      v.src = 'hf-stream/' + it.i + '?size=' + it.s + '&type=' + encodeURIComponent(it.m);
+      return;
+    }
+    // No worker in this browser: fetch the whole file first, then play it.
+    if (it.s > 1500 * PIECE) { note('This video is too large for this browser to play this way. HomeFlix for Mac can play it.'); return; }
+    (function () {
+      var parts = [], at = 0;
+      function next() {
+        if (now !== me) { return; }
+        if (at >= it.s) { me.url = URL.createObjectURL(new Blob(parts, { type: it.m })); v.src = me.url; note(''); return; }
+        note('Getting the video ready: ' + Math.floor(at * 100 / it.s) + '%');
+        me.req = req({ t: 'read', f: it.i, s: at, e: Math.min(it.s, at + PIECE) - 1 }, function (err, bytes) {
+          if (now !== me) { return; }
+          if (err || !bytes.byteLength) { note('The video stopped arriving. Press Back and open it again.'); return; }
+          parts.push(bytes); at += bytes.byteLength; next();
+        });
+      }
+      next();
+    }());
+  }
+
+  function showPhoto(index) {
+    var it = lib.photos[index], me = openPlayer('photo', index);
+    note('Opening photo ' + (index + 1) + ' of ' + lib.photos.length);
+    me.req = req({ t: 'photo', f: it.i }, function (err, bytes) {
+      var img;
+      if (now !== me) { return; }
+      if (err || !bytes.byteLength) { note('This photo could not be opened. Press Right for the next one.'); return; }
+      me.url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+      img = D.createElement('img'); img.alt = it.t; img.src = me.url;
+      $('stage').appendChild(img);
+      note('');
+    });
+  }
+
+  // ---------- remote control ----------
+  function tiles() { return $('grid').getElementsByTagName('a'); }
+  function indexOf(list, el) { var i; for (i = 0; i < list.length; i++) { if (list[i] === el) { return i; } } return -1; }
+  function columns(list) { var i = 1; while (i < list.length && list[i].offsetTop === list[0].offsetTop) { i++; } return i; }
+
+  function moveInLibrary(k) {
+    var list = tiles(), el = D.activeElement, i = indexOf(list, el), cols, to;
+    if (el === $('tab-videos') || el === $('tab-photos')) {
+      if (k === 39 && el === $('tab-videos')) { $('tab-photos').focus(); }
+      else if (k === 37 && el === $('tab-photos')) { $('tab-videos').focus(); }
+      else if (k === 40 && list.length) { list[0].focus(); }
+      return true;
+    }
+    if (i === -1) { if (list.length) { list[0].focus(); } else { $('tab-' + tab).focus(); } return true; }
+    cols = columns(list);
+    if (k === 37) { to = i - 1; } else if (k === 39) { to = i + 1; } else if (k === 38) { to = i - cols; } else { to = Math.min(list.length - 1, i + cols); }
+    if (to < 0) { $('tab-' + tab).focus(); return true; }
+    if (to >= list.length || to === i) { return true; }
+    list[to].focus();
+    return true;
+  }
+
+  function isBack(k) { return k === 27 || k === 8 || k === 461 || k === 10009; }
+
+  D.onkeydown = function (e) {
+    var k = (e = e || W.event).keyCode, v, stop = false;
+    if (now) {
+      v = $('stage').getElementsByTagName('video')[0];
+      if (isBack(k)) { closePlayer(); stop = true; }
+      else if (k === 38) { $('back').focus(); stop = true; }
+      else if (k === 40) { $('stage').focus(); stop = true; }
+      else if (D.activeElement === $('back')) { stop = false; }
+      else if (now.kind === 'photo') {
+        if (k === 39 && now.index < lib.photos.length - 1) { showPhoto(now.index + 1); stop = true; }
+        else if (k === 37 && now.index > 0) { showPhoto(now.index - 1); stop = true; }
+      } else if (v) {
+        if (k === 13 || k === 32 || k === 10252) { if (v.paused) { v.play(); } else { v.pause(); } stop = true; }
+        else if (k === 415) { v.play(); stop = true; }
+        else if (k === 19 || k === 413) { v.pause(); stop = true; }
+        else if (k === 39 || k === 417) { try { v.currentTime = Math.min(v.duration || 0, v.currentTime + 10); } catch (x) {} stop = true; }
+        else if (k === 37 || k === 412) { try { v.currentTime = Math.max(0, v.currentTime - 10); } catch (y) {} stop = true; }
+      }
+    } else if ($('lib').style.display === 'block') {
+      if (k >= 37 && k <= 40) { stop = moveInLibrary(k); }
+      else if (k === 8 || k === 461 || k === 10009) { stop = true; }
+    }
+    if (stop) { if (e.preventDefault) { e.preventDefault(); } return false; }
+    return true;
+  };
+
+  $('back').onclick = closePlayer;
+  $('tab-videos').onclick = function () { tab = 'videos'; draw(false); };
+  $('tab-photos').onclick = function () { tab = 'photos'; draw(false); };
+  $('retry').onclick = function () { tries = 0; dial(); };
+
+  // ---------- video in pieces: the worker asks this page, this page asks the computer ----------
+  if (N.serviceWorker && W.isSecureContext !== false) {
+    N.serviceWorker.addEventListener('message', function (ev) {
+      var m = ev.data, port = ev.ports && ev.ports[0];
+      if (!m || m.hf !== 'read' || !port) { return; }
+      req({ t: 'read', f: +m.id, s: m.start, e: m.end }, function (err, bytes) {
+        if (err || !bytes.byteLength) { port.postMessage({ err: 1 }); return; }
+        port.postMessage({ buf: bytes.buffer }, [bytes.buffer]);
+      });
+    });
+    N.serviceWorker.register('sw.js').then(function () { return N.serviceWorker.ready; }).then(function () { worker = true; })['catch'](function () {});
+    setInterval(function () { var c = N.serviceWorker.controller; if (c && now && now.kind === 'video') { c.postMessage('awake'); } }, 20000);
+  }
+
+  // ---------- go ----------
+  if (!room) {
+    status('That code is not complete', 'Go back and type the code HomeFlix shows on your computer. It has 7 digits and starts with 9.', false);
+    $('other').style.display = 'inline-block';
+    try { $('other').focus(); } catch (e) {}
+  } else if (!W.RTCPeerConnection || !W.EventSource || !W.Blob || !W.URL) {
+    status('This TV cannot connect this way', 'Its web browser is too old to watch straight from another browser. On your computer, get HomeFlix for Mac from homeflix.surge.sh. It works with older TVs.', false);
+    $('other').style.display = 'inline-block';
+  } else {
+    dial();
+  }
+}());
+</script>
+</body>
+</html>

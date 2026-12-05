@@ -296,5 +296,26 @@ test('tvCode: short number for a home address, read back by the front-door page'
   }
   assert.deepEqual({ ...decode('100 276') }, { host: '192.168.1.20', port: 8080 });
   assert.deepEqual({ ...decode('http://192.168.1.20:8081/') }, { host: '192.168.1.20', port: 8081 });
-  for (const bad of ['', '12345', '1002760', '400276', '199999', 'abc', '8.8.8.8', '100276; x', '192.168.1.999']) assert.equal(decode(bad), null, bad);
+  for (const bad of ['', '12345', '1002760', '400276', '199999', 'abc', '8.8.8.8', '100276; x', '192.168.1.999', '912345', '91234567']) assert.equal(decode(bad), null, bad);
+  // 9 + 6 digits is a computer sharing from its browser, not an address
+  assert.deepEqual({ ...decode('9 123 456') }, { room: '9123456' });
+});
+
+test('browser sharing pages: TV side stays ES5, both sides only accept home-network links', () => {
+  const fs = require('fs'), path = require('path'), vm = require('vm');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'web', 'site', f), 'utf8');
+  const inline = (html) => /<script>([\s\S]*?)<\/script>/.exec(html)[1];
+  const watch = inline(read('watch.html')), share = inline(read('share.html'));
+  assert.doesNotMatch(watch, /=>|\blet\b|\bconst\b|`|\basync\b|\bawait\b/, 'watch.html must stay ES5 syntax');
+  for (const src of [watch, share, read('sw.js')]) new vm.Script(src);   // each parses
+
+  const cut = (src) => /\/\*safe-sdp\*\/([\s\S]*?)\/\*end-safe-sdp\*\//.exec(src)[1];
+  assert.equal(cut(watch), cut(share), 'the two copies of safeSdp must match');
+  const safeSdp = vm.runInNewContext('(function () {' + cut(watch) + '; return safeSdp; }())');
+  const cand = (addr) => 'a=candidate:1 1 udp 2113937151 ' + addr + ' 54321 typ host generation 0';
+  const out = safeSdp(['v=0', 'a=ice-ufrag:abcd', cand('192.168.1.20'), cand('10.0.0.7'), cand('172.20.1.1'),
+    cand('3f2a8c1e-0b7d-4c55-9d2a-1f0e6b7a8c9d.local'), cand('8.8.8.8'), cand('172.32.0.1'), cand('2a01:4f8::1'), cand('evil.example.com'), ''].join('\r\n'));
+  assert.equal(out.split('\r\n').filter((l) => l.startsWith('a=candidate')).length, 4);
+  assert.match(out, /a=ice-ufrag:abcd/);
+  assert.doesNotMatch(out, /8\.8\.8\.8|172\.32|2a01|evil/);
 });

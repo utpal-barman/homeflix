@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Choose folders on this computer and watch them on your TV. Nothing is uploaded: the files stay on your home Wi-Fi.">
+<title>HomeFlix: share from this computer</title>
+<!-- Runs on the computer that holds the files, in a current desktop browser. The TV side is watch.html.
+     The two browsers talk straight to each other (WebRTC data channel); see docs/ARCHITECTURE.md. -->
+<style>
+html { font-size: 18px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #0f1c26; color: #f5f7f8; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 1rem; line-height: 1.45; }
+* { box-sizing: border-box; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+a { color: #ffd21f; }
+.wrap { max-width: 52rem; margin: 0 auto; padding: 0 1.4rem; }
+.bar { padding: 1.3rem 0 0; font-size: 1.3rem; font-weight: bold; letter-spacing: -0.01em; }
+.bar a { color: inherit; text-decoration: none; }
+.bar i { display: inline-block; width: 0.75em; height: 0.75em; margin-right: 0.45em; background: #ffd21f; }
+
+.pick { padding: 2.6rem 0 2.4rem; }
+.pick h1 { max-width: 34rem; font-size: 2.5rem; line-height: 1.08; letter-spacing: -0.025em; }
+.pick .say { margin-top: 0.8rem; max-width: 36rem; font-size: 1.1rem; color: #c3d1dc; }
+.keep { margin-top: 1.4rem; padding: 0.9rem 1.2rem; max-width: 36rem; border-left: 0.35rem solid #ffd21f; background: #182a37; color: #c3d1dc; }
+.keep strong { display: block; font-size: 1.1rem; color: #f5f7f8; }
+.acts { margin-top: 1.6rem; }
+button { font-family: inherit; cursor: pointer; }
+.go, .alt {
+  display: inline-block; height: 3.4rem; padding: 0 1.8rem; margin: 0 0.7rem 0.7rem 0; border: 0; border-radius: 0;
+  background: #ffd21f; color: #0f1c26; font-size: 1.2rem; font-weight: bold; vertical-align: top;
+}
+.alt { background: #22394a; color: #f5f7f8; }
+.go:focus-visible, .alt:focus-visible { outline: 0.2rem solid #ffffff; outline-offset: 0.15rem; }
+.alt:hover { background: #35526a; }
+.pick input[type=file] { position: absolute; left: -999rem; }
+#drop { display: none; margin-top: 0.4rem; color: #9fb3c2; font-size: 0.95rem; }
+body.over { outline: 0.4rem solid #ffd21f; outline-offset: -0.4rem; }
+#no { display: none; margin-top: 1.4rem; max-width: 36rem; padding: 0.9rem 1.2rem; background: #ffffff; color: #8f1d1d; font-weight: bold; }
+
+#list { margin-top: 1.6rem; max-width: 40rem; list-style: none; }
+#list li { overflow: hidden; padding: 0.75rem 1rem; margin-bottom: 0.3rem; background: #182a37; }
+#list b { display: block; }
+#list span { color: #9fb3c2; font-size: 0.95rem; }
+#list button { float: right; height: 2.4rem; padding: 0 1rem; margin-left: 1rem; border: 0; background: #22394a; color: #f5f7f8; font-size: 0.95rem; }
+#list button:hover, #list button:focus-visible { background: #ffd21f; color: #0f1c26; outline: 0; }
+
+#tv { display: none; padding: 2.4rem 0 2.8rem; background: #f5f7f8; color: #0f1c26; }
+#tv h2 { font-size: 1.8rem; line-height: 1.15; letter-spacing: -0.02em; }
+#tv .lead { margin-top: 0.5rem; max-width: 36rem; color: #3b4f5e; }
+#code { margin-top: 1.1rem; font-size: 5rem; line-height: 1; font-weight: bold; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+#state { display: inline-block; margin-top: 1.2rem; padding: 0.55rem 1rem; background: #0f1c26; color: #f5f7f8; font-weight: bold; }
+#state.on { background: #ffd21f; color: #0f1c26; }
+#tv .small { margin-top: 1.1rem; max-width: 36rem; color: #3b4f5e; font-size: 0.95rem; }
+#tv a { color: #0f1c26; font-weight: bold; }
+
+.foot { padding: 1.4rem 0 2rem; font-size: 0.9rem; color: #9fb3c2; }
+.foot p { max-width: 40rem; margin-bottom: 0.6rem; }
+.foot a { color: #f5f7f8; }
+
+@media (max-width: 560px) {
+  html { font-size: 16px; }
+  .pick h1 { font-size: 2rem; }
+  #code { font-size: 3.4rem; }
+  .go, .alt { display: block; width: 100%; margin-right: 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="pick">
+  <div class="wrap">
+    <div class="bar"><a href="./"><i></i>HomeFlix</a></div>
+    <div style="height:1.8rem"></div>
+    <h1>Show the videos and photos on this computer on your TV</h1>
+    <p class="say">Choose the folders to show. They stay available for as long as this page is open, and stop the moment you close it.</p>
+    <div class="keep"><strong>Nothing is uploaded anywhere.</strong>You only make these folders available to screens on your home Wi-Fi. The files stay on this computer.</div>
+    <div id="no"></div>
+    <div class="acts" id="acts">
+      <button class="go" id="add-folder" type="button">Choose a folder</button>
+      <button class="alt" id="add-files" type="button">Choose single files</button>
+      <input id="in-folder" type="file" webkitdirectory multiple tabindex="-1" aria-hidden="true">
+      <input id="in-files" type="file" multiple accept="video/*,image/*,.mkv,.mov,.m4v" tabindex="-1" aria-hidden="true">
+      <p id="drop">You can also drag a folder onto this page.</p>
+    </div>
+    <ul id="list"></ul>
+  </div>
+</div>
+
+<div id="tv">
+  <div class="wrap">
+    <h2>Now go to your TV</h2>
+    <p class="lead">Open the TV&rsquo;s web browser, go to <b>homeflix.surge.sh</b> and type this code.</p>
+    <div id="code" aria-label="TV code"></div>
+    <div id="state" role="status">Waiting for a screen to connect</div>
+    <p class="small">Keep this page open while you watch. The TV and this computer must be on the same Wi-Fi.</p>
+    <p class="small">On a phone, tablet or another computer, open <a id="link" href="#"></a> instead.</p>
+    <p class="small">If the TV says it cannot connect this way, its browser is too old for it. <a href="./#mac">HomeFlix for Mac</a> works with older TVs.</p>
+  </div>
+</div>
+
+<div class="foot">
+  <div class="wrap">
+    <p>How it works: this browser and the TV&rsquo;s browser connect straight to each other over your Wi-Fi, and the files travel only between them. To find each other they pass one short connection note through a public relay (ntfy.sh). That note holds no file, no file name and nothing about you.</p>
+    <p>HomeFlix is free and open: <a href="https://github.com/utpal-barman/homeflix">read the code</a>.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RELAY = 'https://ntfy.sh/';
+  var VIDEO = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', ogv: 'video/ogg' };
+  var PHOTO = { jpg: 1, jpeg: 1, png: 1, gif: 1, webp: 1, avif: 1, bmp: 1 };
+  var MAX_SCREENS = 8, MAX_READ = 4194304, HIGH_WATER = 1048576;
+
+  var $ = function (id) { return document.getElementById(id); };
+  if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    location.replace('https://' + location.host + location.pathname);
+    return;
+  }
+
+  /*safe-sdp*/
+  function safeSdp(sdp) {
+    var lines = String(sdp || '').split(/\r?\n/), out = [], i, m, a;
+    for (i = 0; i < lines.length; i++) {
+      m = /^a=candidate:\S+ \d+ \S+ \d+ (\S+) /.exec(lines[i]);
+      if (m) {
+        a = m[1].toLowerCase();
+        if (!/^[0-9a-f-]+\.local$/.test(a) && !/^(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(a)) { continue; }
+      }
+      if (lines[i]) { out.push(lines[i]); }
+    }
+    return out.join('\r\n') + '\r\n';
+  }
+  /*end-safe-sdp*/
+
+  if (!window.RTCPeerConnection || !window.EventSource || !window.createImageBitmap) {
+    $('no').textContent = 'This browser cannot share this way. Open this page in a current Chrome, Edge, Safari or Firefox on your computer.';
+    $('no').style.display = 'block';
+    $('acts').style.display = 'none';
+    return;
+  }
+
+  // ---- the library: what has been chosen ----
+  var groups = [];              // { name, items: [item] }
+  var items = new Map();        // id -> { id, file, kind, title, type, group }
+  var nextId = 1;
+  var pictures = new Map();     // "id:width" -> Promise<ArrayBuffer>
+  var work = Promise.resolve(); // image work runs one at a time
+
+  function ext(name) { var m = /\.([a-z0-9]+)$/i.exec(name); return m ? m[1].toLowerCase() : ''; }
+  function title(name) { return name.replace(/\.[a-z0-9]+$/i, '').replace(/[._]+/g, ' ').trim() || name; }
+  function plural(n, one) { return n.toLocaleString('en') + ' ' + one + (n === 1 ? '' : 's'); }
+
+  function take(fileList, fallbackName) {
+    var by = new Map(), added = 0;
+    Array.prototype.forEach.call(fileList, function (f) {
+      if (!f || f.name.charAt(0) === '.') { return; }
+      var e = ext(f.name), kind = VIDEO[e] ? 'v' : PHOTO[e] ? 'p' : '';
+      if (!kind) { return; }
+      var rel = f.webkitRelativePath || f.hfPath || '';
+      var name = rel.indexOf('/') > 0 ? rel.split('/')[0] : fallbackName;
+      if (!by.has(name)) { by.set(name, []); }
+      by.get(name).push({ id: nextId++, file: f, kind: kind, title: title(f.name), type: kind === 'v' ? VIDEO[e] : (f.type || 'image/jpeg') });
+      added++;
+    });
+    by.forEach(function (list, name) {
+      var g = groups.filter(function (x) { return x.name === name; })[0];
+      if (!g) { g = { name: name, items: [] }; groups.push(g); }
+      list.forEach(function (it) { it.group = g.name; g.items.push(it); items.set(it.id, it); });
+    });
+    if (!added) { tell('No videos or photos found there. Choose a folder that has them.'); } else { tell(''); }
+    changed();
+  }
+
+  function tell(msg) { $('no').textContent = msg; $('no').style.display = msg ? 'block' : 'none'; }
+
+  function listing() {
+    var videos = [], photos = [];
+    items.forEach(function (it) {
+      var row = { i: it.id, t: it.title, f: it.group };
+      if (it.kind === 'v') { row.s = it.file.size; row.m = it.type; videos.push(row); }
+      else { row.d = it.file.lastModified || 0; photos.push(row); }
+    });
+    var byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+    videos.sort(function (a, b) { return byName.compare(a.f, b.f) || byName.compare(a.t, b.t); });
+    photos.sort(function (a, b) { return b.d - a.d || byName.compare(a.t, b.t); });
+    return { videos: videos, photos: photos };
+  }
+
+  function draw() {
+    var list = $('list');
+    list.textContent = '';
+    groups.forEach(function (g) {
+      var v = g.items.filter(function (i) { return i.kind === 'v'; }).length, p = g.items.length - v;
+      var li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), x = document.createElement('button');
+      b.textContent = g.name;
+      s.textContent = [v ? plural(v, 'video') : '', p ? plural(p, 'photo') : ''].filter(Boolean).join(', ');
+      x.type = 'button'; x.textContent = 'Stop showing';
+      x.setAttribute('aria-label', 'Stop showing ' + g.name);
+      x.onclick = function () {
+        g.items.forEach(function (it) { items.delete(it.id); });
+        groups.splice(groups.indexOf(g), 1);
+        changed();
+      };
+      li.appendChild(x); li.appendChild(b); li.appendChild(s);
+      list.appendChild(li);
+    });
+    $('add-folder').textContent = groups.length ? 'Add another folder' : 'Choose a folder';
+    $('tv').style.display = items.size ? 'block' : 'none';
+  }
+
+  function changed() {
+    draw();
+    warm();
+    if (items.size) { listen(); } else { hush(); }
+    screens.forEach(function (s) { frame(s, 0, 3).catch(function () {}); });
+  }
+
+  // ---- pictures: small ones for the grid, screen-sized ones for viewing ----
+  function shrink(source, w, h, max, quality) {
+    var k = Math.min(1, max / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+    return new Promise(function (resolve, reject) {
+      c.toBlob(function (b) { if (b) { resolve(b.arrayBuffer()); } else { reject(new Error('no picture')); } }, 'image/jpeg', quality);
+    });
+  }
+
+  function fromPhoto(file, max) {
+    return createImageBitmap(file).then(function (bmp) {
+      var out = shrink(bmp, bmp.width, bmp.height, max, max > 600 ? 0.86 : 0.72);
+      if (bmp.close) { out.then(function () { bmp.close(); }, function () { bmp.close(); }); }
+      return out;
+    });
+  }
+
+  function fromVideo(file, max) {
+    // A browser only reads video frames in a tab you can see, so these are made ahead of time (see warm()).
+    if (document.hidden) { return Promise.reject(new Error('hidden')); }
+    return new Promise(function (resolve, reject) {
+      var v = document.createElement('video'), url = URL.createObjectURL(file);
+      var t = setTimeout(function () { done(new Error('slow')); }, 8000);
+      function done(err, buf) { clearTimeout(t); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); if (err) { reject(err); } else { resolve(buf); } }
+      v.muted = true; v.preload = 'metadata'; v.playsInline = true;
+      v.onerror = function () { done(new Error('unreadable')); };
+      v.onloadedmetadata = function () { v.currentTime = Math.min(10, (v.duration || 0) / 10); };
+      v.onseeked = function () {
+        if (!v.videoWidth) { return done(new Error('no frame')); }
+        shrink(v, v.videoWidth, v.videoHeight, max, 0.72).then(function (b) { done(null, b); }, done);
+      };
+      v.src = url;
+    });
+  }
+
+  function picture(it, max) {
+    var key = it.id + ':' + max;
+    if (!pictures.has(key)) {
+      var job = work.then(function () { return it.kind === 'v' ? fromVideo(it.file, max) : fromPhoto(it.file, max); });
+      work = job.catch(function () {});
+      pictures.set(key, job);
+      job.catch(function () { pictures.delete(key); });   // try again next time it is asked for
+      if (max > 600) { job.finally(function () { setTimeout(function () { pictures.delete(key); }, 60000); }); }
+    }
+    return pictures.get(key);
+  }
+
+  function warm() {
+    if (document.hidden) { return; }
+    items.forEach(function (it) { if (it.kind === 'v') { picture(it, 480).catch(function () {}); } });
+  }
+  document.addEventListener('visibilitychange', warm);
+
+  // ---- answering a connected screen ----
+  var screens = new Set();   // open data channels
+
+  function frame(dc, id, kind, bytes) {
+    if (dc.readyState !== 'open') { return Promise.reject(new Error('closed')); }
+    var out = new Uint8Array(5 + (bytes ? bytes.byteLength : 0));
+    new DataView(out.buffer).setUint32(0, id);
+    out[4] = kind;
+    if (bytes) { out.set(bytes, 5); }
+    dc.send(out);
+    if (dc.bufferedAmount < HIGH_WATER) { return Promise.resolve(); }
+    return new Promise(function (resolve) {
+      dc.bufferedAmountLowThreshold = HIGH_WATER / 4;
+      var go = function () { dc.removeEventListener('bufferedamountlow', go); dc.removeEventListener('close', go); resolve(); };
+      dc.addEventListener('bufferedamountlow', go);
+      dc.addEventListener('close', go);
+    });
+  }
+
+  async function reply(dc, id, buffer) {
+    var bytes = new Uint8Array(buffer), step = dc.hfPiece;
+    for (var at = 0; at < bytes.byteLength; at += step) {
+      if (!dc.hfLive.has(id)) { return; }
+      await frame(dc, id, 0, bytes.subarray(at, Math.min(bytes.byteLength, at + step)));
+    }
+    await frame(dc, id, 1);
+  }
+
+  async function answer(dc, text) {
+    var q;
+    try { q = JSON.parse(text); } catch (e) { return; }
+    var id = q.id >>> 0;
+    if (q.t === 'x') { dc.hfLive.delete(id); return; }
+    dc.hfLive.add(id);
+    try {
+      if (q.t === 'list') {
+        await reply(dc, id, new TextEncoder().encode(JSON.stringify(listing())).buffer);
+      } else {
+        var it = items.get(+q.f);
+        if (!it) { throw new Error('gone'); }
+        if (q.t === 'thumb') { await reply(dc, id, await picture(it, 480)); }
+        else if (q.t === 'photo') { await reply(dc, id, await picture(it, 1920)); }
+        else if (q.t === 'read') {
+          var s = Math.max(0, +q.s || 0), e = Math.min(it.file.size - 1, +q.e, s + MAX_READ - 1);
+          if (!(e >= s)) { throw new Error('range'); }
+          await reply(dc, id, await it.file.slice(s, e + 1).arrayBuffer());
+        } else { throw new Error('what'); }
+      }
+    } catch (err) {
+      frame(dc, id, 2).catch(function () {});
+    }
+    dc.hfLive.delete(id);
+  }
+
+  function showState() {
+    var n = screens.size, el = $('state');
+    el.className = n ? 'on' : '';
+    el.textContent = n ? (n === 1 ? '1 screen is connected' : n + ' screens are connected') : (navigator.onLine === false ? 'No internet. A new screen cannot connect until it is back.' : 'Waiting for a screen to connect');
+    if (n && navigator.wakeLock && document.visibilityState === 'visible') { navigator.wakeLock.request('screen').catch(function () {}); }
+  }
+  document.addEventListener('visibilitychange', showState);
+  window.addEventListener('online', showState);
+  window.addEventListener('offline', showState);
+
+  // ---- being found: one code, one short note each way ----
+  var room = '', relay = null, seen = new Set(), calls = 0;
+
+  function newRoom() {
+    var n = new Uint32Array(1);
+    crypto.getRandomValues(n);
+    return '9' + ('00000' + (n[0] % 1000000)).slice(-6);
+  }
+  try { room = localStorage.getItem('hf-room') || ''; } catch (e) {}
+  if (!/^9\d{6}$/.test(room)) { room = newRoom(); try { localStorage.setItem('hf-room', room); } catch (e) {} }
+  $('code').textContent = room.charAt(0) + ' ' + room.substr(1, 3) + ' ' + room.substr(4);
+  (function () {
+    var url = new URL('watch.html?r=' + room, location.href);
+    $('link').href = url.href;
+    $('link').textContent = url.host + url.pathname + url.search;
+  }());
+
+  function gathered(pc) {
+    return new Promise(function (resolve) {
+      if (pc.iceGatheringState === 'complete') { return resolve(); }
+      var t = setTimeout(resolve, 2500);
+      pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') { clearTimeout(t); resolve(); } });
+    });
+  }
+
+  async function greet(note) {
+    if (!/^[a-z0-9]{6,12}$/.test(note.p || '') || typeof note.sdp !== 'string' || note.sdp.length > 6000) { return; }
+    if (screens.size >= MAX_SCREENS || calls >= MAX_SCREENS * 2) { return; }
+    calls++;
+    var pc = new RTCPeerConnection({ iceServers: [] });   // no outside helpers: the link can only form inside the home network
+    var over = false;
+    var end = function () { if (!over) { over = true; calls--; try { pc.close(); } catch (e) {} } };
+    var giveUp = setTimeout(function () { if (pc.connectionState !== 'connected') { end(); } }, 30000);
+    pc.onconnectionstatechange = function () { if (/failed|closed/.test(pc.connectionState)) { clearTimeout(giveUp); end(); } };
+    pc.ondatachannel = function (ev) {
+      var dc = ev.channel;
+      dc.binaryType = 'arraybuffer';
+      dc.hfLive = new Set();
+      var max = pc.sctp && pc.sctp.maxMessageSize;
+      dc.hfPiece = Math.min(max > 0 ? max : 65536, 65536) - 5;
+      dc.onopen = function () { screens.add(dc); showState(); };
+      dc.onclose = function () { screens.delete(dc); dc.hfLive.clear(); showState(); end(); };
+      dc.onmessage = function (m) { if (typeof m.data === 'string') { answer(dc, m.data); } };
+      if (dc.readyState === 'open') { dc.onopen(); }
+    };
+    try {
+      await pc.setRemoteDescription({ type: 'offer', sdp: safeSdp(note.sdp) });
+      await pc.setLocalDescription(await pc.createAnswer());
+      await gathered(pc);
+      await fetch(RELAY + 'hfx' + room + 'v' + note.p, { method: 'POST', body: JSON.stringify({ sdp: safeSdp(pc.localDescription.sdp) }) });
+    } catch (e) { clearTimeout(giveUp); end(); }
+  }
+
+  function listen() {
+    if (relay) { return; }
+    relay = new EventSource(RELAY + 'hfx' + room + 'h/sse');
+    relay.onmessage = function (ev) {
+      try {
+        var m = JSON.parse(ev.data);
+        if (m.event !== 'message' || seen.has(m.id) || Date.now() / 1000 - m.time > 60) { return; }
+        seen.add(m.id);
+        greet(JSON.parse(m.message));
+      } catch (e) {}
+    };
+    showState();
+  }
+  function hush() { if (relay) { relay.close(); relay = null; } }
+
+  // ---- choosing ----
+  $('add-folder').onclick = function () { $('in-folder').click(); };
+  $('add-files').onclick = function () { $('in-files').click(); };
+  $('in-folder').onchange = function () { take(this.files, 'Chosen folder'); this.value = ''; };
+  $('in-files').onchange = function () { take(this.files, 'Chosen files'); this.value = ''; };
+
+  function walk(entry, path, out) {
+    return new Promise(function (resolve) {
+      if (entry.isFile) {
+        entry.file(function (f) { f.hfPath = path + f.name; out.push(f); resolve(); }, function () { resolve(); });
+      } else if (entry.isDirectory) {
+        var reader = entry.createReader(), all = [];
+        (function more() {
+          reader.readEntries(function (batch) {
+            if (!batch.length) { return resolve(Promise.all(all.map(function (e) { return walk(e, path + entry.name + '/', out); }))); }
+            all = all.concat(Array.prototype.slice.call(batch)); more();
+          }, function () { resolve(); });
+        }());
+      } else { resolve(); }
+    });
+  }
+  if ('webkitGetAsEntry' in DataTransferItem.prototype) {
+    $('drop').style.display = 'block';
+    window.addEventListener('dragover', function (e) { e.preventDefault(); document.body.className = 'over'; });
+    window.addEventListener('dragleave', function () { document.body.className = ''; });
+    window.addEventListener('drop', function (e) {
+      e.preventDefault(); document.body.className = '';
+      var out = [], jobs = [];
+      Array.prototype.forEach.call(e.dataTransfer.items || [], function (i) { var en = i.webkitGetAsEntry && i.webkitGetAsEntry(); if (en) { jobs.push(walk(en, '', out)); } });
+      Promise.all(jobs).then(function () { take(out, 'Dropped files'); });
+    });
+  }
+  if (!('webkitdirectory' in $('in-folder'))) { $('add-folder').style.display = 'none'; $('add-files').className = 'go'; }
+  draw();
+}());
+</script>
+</body>
+</html>
